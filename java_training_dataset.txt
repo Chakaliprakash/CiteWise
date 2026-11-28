@@ -1,0 +1,151 @@
+My Name is Prakash Chakali 
+// === 1. HELLO WORLD & BASIC SYNTAX ===
+public class HelloWorld {
+    public static void main(String[] args) {
+        System.out.println("Hello, World!");
+    }
+}
+
+// === 2. DATA TYPES & VARIABLES ===
+public class VariablesExample {
+    public static void main(String[] args) {
+        int age = 25;
+        double salary = 55000.75;
+        char grade = 'A';
+        boolean isActive = true;
+        String name = "Alice";
+        System.out.println(name + " is " + age + " years old.");
+    }
+}
+
+// === 3. CONDITIONALS (IF-ELSE & SWITCH) ===
+public class ConditionalsExample {
+    public static void main(String[] args) {
+        int score = 85;
+        if (score >= 90) {
+            System.out.println("Grade: A");
+        } else if (score >= 80) {
+            System.out.println("Grade: B");
+        } else {
+            System.out.println("Grade: C");
+        }
+
+        int day = 3;
+        switch (day) {
+            case 1: System.out.println("Monday"); break;
+            case 2: System.out.println("Tuesday"); break;
+            case 3: System.out.println("Wednesday"); break;
+            default: System.out.println("Other day");
+        }
+    }
+}
+
+// === 4. LOOPS (FOR, WHILE, DO-WHILE) ===
+public class LoopsExample {
+    public static void main(String[] args) {
+        for (int i = 0; i < 5; i++) {
+            System.out.println("For loop: " + i);
+        }
+
+        int count = 0;
+        while (count < 3) {
+            System.out.println("While loop: " + count);
+            count++;
+        }
+    }
+}
+
+// === 5. ARRAYS & ARRAYLIST ===
+import java.util.ArrayList;
+
+public class CollectionsExample {
+    public static void main(String[] args) {
+        int[] numbers = {10, 20, 30, 40, 50};
+        for (int num : numbers) {
+            System.out.println(num);
+        }
+
+        ArrayList<String> fruits = new ArrayList<>();
+        fruits.add("Apple");
+        fruits.add("Banana");
+        fruits.add("Cherry");
+        System.out.println("First fruit: " + fruits.get(0));
+    }
+}
+
+// === 6. STRING MANIPULATION ===
+public class StringExample {
+    public static void main(String[] args) {
+        String text = "  Java Programming  ";
+        System.out.println("Trimmed: " + text.trim());
+        System.out.println("Uppercase: " + text.toUpperCase());
+        System.out.println("Length: " + text.length());
+        System.out.println("Contains 'Java': " + text.contains("Java"));
+    }
+}
+
+// === 7. METHODS & RECURSION ===
+public class MethodsExample {
+    public static int factorial(int n) {
+        if (n <= 1) return 1;
+        return n * factorial(n - 1);
+    }
+
+    public static void main(String[] args) {
+        System.out.println("Factorial of 5: " + factorial(5));
+    }
+}
+
+// === 8. OBJECT-ORIENTED PROGRAMMING (CLASSES & INHERITANCE) ===
+class Animal {
+    String name;
+    Animal(String name) {
+        this.name = name;
+    }
+    void makeSound() {
+        System.out.println("Some generic animal sound");
+    }
+}
+
+class Dog extends Animal {
+    Dog(String name) {
+        super(name);
+    }
+    @Override
+    void makeSound() {
+        System.out.println(name + " says: Woof!");
+    }
+}
+
+public class OOPExample {
+    public static void main(String[] args) {
+        Animal myDog = new Dog("Buddy");
+        myDog.makeSound();
+    }
+}
+
+// === 9. EXCEPTION HANDLING ===
+public class ExceptionExample {
+    public static void main(String[] args) {
+        try {
+            int result = 10 / 0;
+            System.out.println(result);
+        } catch (ArithmeticException e) {
+            System.out.println("Error: Cannot divide by zero.");
+        } finally {
+            System.out.println("Execution completed.");
+        }
+    }
+}
+
+// === 10. HASHMAP & KEY-VALUE PAIRS ===
+import java.util.HashMap;
+
+public class MapExample {
+    public static void main(String[] args) {
+        HashMap<String, Integer> ages = new HashMap<>();
+        ages.put("John", 30);
+        ages.put("Jane", 28);
+        System.out.println("John's age: " + ages.get("John"));
+    }
+}
