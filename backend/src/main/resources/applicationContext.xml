@@ -6,58 +6,38 @@
            http://www.springframework.org/schema/beans https://www.springframework.org/schema/beans/spring-beans.xsd
            http://www.springframework.org/schema/context https://www.springframework.org/schema/context/spring-context.xsd">
 
-    <!-- Resolve configuration from environment variables without committing secrets. -->
     <bean class="org.springframework.context.support.PropertySourcesPlaceholderConfigurer">
-        <property name="properties">
-            <props>
-                <prop key="citewise.storage.upload-dir">${UPLOAD_DIR:./uploads}</prop>
-                <prop key="citewise.ai.gemini-api-key">${GEMINI_API_KEY:}</prop>
-            </props>
-        </property>
+        <property name="properties"><props>
+            <prop key="citewise.storage.upload-dir">${UPLOAD_DIR:./uploads}</prop>
+            <prop key="citewise.ai.gemini-api-key">${GEMINI_API_KEY:}</prop>
+            <prop key="citewise.ai.gemini-model">${GEMINI_MODEL:gemini-2.5-flash}</prop>
+        </props></property>
     </bean>
 
-    <!-- Preserve the 20 MB upload limit previously defined in YAML. -->
     <bean id="multipartConfigElement" class="jakarta.servlet.MultipartConfigElement">
-        <constructor-arg value=""/>
-        <constructor-arg value="20971520"/>
-        <constructor-arg value="20971520"/>
-        <constructor-arg value="0"/>
+        <constructor-arg value=""/><constructor-arg value="20971520"/>
+        <constructor-arg value="20971520"/><constructor-arg value="0"/>
     </bean>
-
     <bean id="dataSource" class="com.zaxxer.hikari.HikariDataSource" destroy-method="close">
-        <property name="jdbcUrl"
-                  value="${DB_URL:jdbc:mysql://localhost:3306/citewise?createDatabaseIfNotExist=true&amp;useSSL=false&amp;allowPublicKeyRetrieval=true&amp;serverTimezone=UTC}"/>
+        <property name="jdbcUrl" value="${DB_URL:jdbc:mysql://localhost:3306/citewise?createDatabaseIfNotExist=true&amp;useSSL=false&amp;allowPublicKeyRetrieval=true&amp;serverTimezone=UTC}"/>
         <property name="username" value="${DB_USERNAME:root}"/>
         <property name="password" value="${DB_PASSWORD}"/>
         <property name="driverClassName" value="com.mysql.cj.jdbc.Driver"/>
-        <property name="maximumPoolSize" value="10"/>
-        <property name="minimumIdle" value="2"/>
+        <property name="maximumPoolSize" value="10"/><property name="minimumIdle" value="2"/>
         <property name="poolName" value="CiteWiseHikariPool"/>
     </bean>
-
     <bean id="jpaVendorAdapter" class="org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter">
-        <property name="showSql" value="false"/>
-        <property name="generateDdl" value="false"/>
+        <property name="showSql" value="false"/><property name="generateDdl" value="false"/>
     </bean>
-
     <bean id="entityManagerFactory" class="org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean">
-        <property name="dataSource" ref="dataSource"/>
-        <property name="packagesToScan" value="com.citewise"/>
+        <property name="dataSource" ref="dataSource"/><property name="packagesToScan" value="com.citewise"/>
         <property name="jpaVendorAdapter" ref="jpaVendorAdapter"/>
-        <property name="jpaProperties">
-            <props>
-                <prop key="hibernate.hbm2ddl.auto">update</prop>
-                <prop key="hibernate.show_sql">false</prop>
-                <prop key="hibernate.format_sql">false</prop>
-                <prop key="hibernate.jdbc.time_zone">UTC</prop>
-            </props>
-        </property>
+        <property name="jpaProperties"><props>
+            <prop key="hibernate.hbm2ddl.auto">update</prop><prop key="hibernate.show_sql">false</prop>
+            <prop key="hibernate.format_sql">false</prop><prop key="hibernate.jdbc.time_zone">UTC</prop>
+        </props></property>
     </bean>
-
     <bean id="transactionManager" class="org.springframework.orm.jpa.JpaTransactionManager">
         <property name="entityManagerFactory" ref="entityManagerFactory"/>
     </bean>
-
-    <!-- Spring Boot's JPA auto-configuration enables @Transactional.
-         Do not add tx:annotation-driven here; it creates a duplicate advisor. -->
 </beans>
