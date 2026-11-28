@@ -22,7 +22,8 @@
         <property name="jdbcUrl" value="${DB_URL:jdbc:h2:file:./data/citewise;AUTO_SERVER=TRUE;DB_CLOSE_ON_EXIT=FALSE}"/>
         <property name="username" value="${DB_USERNAME:sa}"/>
         <property name="password" value="${DB_PASSWORD:}"/>
-        <property name="driverClassName" value="${DB_DRIVER:org.h2.Driver}"/>
+        <!-- Let JDBC auto-detect the driver from DB_URL. This prevents a stale
+             DB_DRIVER setting from selecting MySQL for an H2 URL (or vice versa). -->
         <property name="maximumPoolSize" value="10"/><property name="minimumIdle" value="2"/>
         <property name="poolName" value="CiteWiseHikariPool"/>
     </bean>
