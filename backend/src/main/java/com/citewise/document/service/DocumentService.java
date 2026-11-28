@@ -91,7 +91,7 @@ public class DocumentService {
         DocumentEntity document = documents.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found"));
         String storedFilename = document.getStoredFilename();
-        documents.delete(document);
+        chunks.deleteByDocumentId(id);\n        documents.delete(document);
         storage.delete(storedFilename);
     }
 }
