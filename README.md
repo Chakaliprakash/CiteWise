@@ -5,7 +5,7 @@ CiteWise is a Retrieval-Augmented Generation (RAG) copilot that answers question
 ## Current implementation
 - Java 21 + Spring Boot 3 backend.
 - React + Vite frontend.
-- MySQL 8 persistence for documents and extracted chunks.
+- File-backed H2 persistence by default (no Docker/MySQL required); MySQL remains configurable for shared environments.
 - PDFBox extraction, overlapping text chunking, BM25 retrieval, Top-K selection.
 - Gemini-powered answer generation using retrieved document evidence.
 - Source citations containing document ID, filename, page number, chunk ID, excerpt, and relevance score.
@@ -29,8 +29,7 @@ CiteWise is a Retrieval-Augmented Generation (RAG) copilot that answers question
 - Java 21+
 - Maven 3.9+
 - Node.js 20+ (Node 24 also works)
-- Docker Desktop (recommended for the included MySQL setup)
-- A Gemini Developer API key from Google AI Studio (needed only for AI-generated chat answers)
+- A Gemini Developer API key from Google AI Studio (optional; needed only for AI-generated chat answers)
 
 ### 1. Clone the repository
 ```powershell
@@ -42,28 +41,9 @@ cd CiteWise
 ```powershell
 Copy-Item .env.example .env
 ```
-The example contains a development-only MySQL password so the included Compose setup works immediately. It is not a private credential and must not be reused for production. Add your own `GEMINI_API_KEY` to `.env` to enable AI answers. Without a key, the backend and document retrieval can still start, but Gemini chat generation cannot work.
+The example uses a local file-backed H2 database, so no Docker, MySQL server, or database password is required. The database is stored under `backend/data/` when you start the backend from the `backend` folder. Add your own `GEMINI_API_KEY` to `.env` to enable AI answers. Without a key, the backend and document retrieval can still start, but Gemini chat generation cannot work.
 
-### 3. Start MySQL
-```powershell
-docker compose up -d mysql
-```
-Wait until MySQL is healthy:
-```powershell
-docker compose ps
-```
-The database is persisted in the `citewise_mysql_data` Docker volume. To stop MySQL without deleting data:
-```powershell
-docker compose down
-```
-To delete the local database volume as well (destructive):
-```powershell
-docker compose down -v
-```
-
-If you already have MySQL 8 installed, you can use it instead: create a database named `citewise` and update `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` in `.env`.
-
-### 4. Start the backend
+### 3. Start the backend
 Open a terminal at the repository root:
 ```powershell
 cd backend
@@ -72,7 +52,7 @@ mvn spring-boot:run
 ```
 The API starts at `http://localhost:8080`.
 
-### 5. Start the frontend
+### 4. Start the frontend
 Open a second terminal at the repository root:
 ```powershell
 cd frontend
@@ -83,26 +63,27 @@ Open `http://localhost:5173`.
 
 On macOS/Linux, use `npm install` and `npm run dev` instead of `npm.cmd`.
 
-### 6. Verify the backend
+### 5. Verify the backend
 Open `http://localhost:8080/api/health`. The frontend also checks the API connection. Upload a PDF/TXT, then ask a question about its content. AI answers require a valid Gemini key.
 
 ## Configuration reference
 
 | Variable | Purpose |
 |---|---|
-| `DB_URL` | JDBC URL for MySQL |
-| `DB_USERNAME` | MySQL username |
-| `DB_PASSWORD` | Local MySQL password |
+| `DB_URL` | JDBC URL; defaults to a local file-backed H2 database |
+| `DB_USERNAME` | Database username; defaults to H2 `sa` |
+| `DB_PASSWORD` | Database password; empty by default for local H2 |
+| `DB_DRIVER` | JDBC driver; defaults to H2. Use `com.mysql.cj.jdbc.Driver` for MySQL |
 | `UPLOAD_DIR` | Uploaded document storage directory |
 | `GEMINI_API_KEY` | Your private Gemini Developer API key; required for generated chat answers |
 | `GEMINI_MODEL` | Gemini model name; defaults to `gemini-2.5-flash` |
 
-The backend loads `.env` from the repository root or backend directory. Existing OS environment variables take precedence. Keep `.env` private: it is ignored by Git. Never put API keys, passwords, or other credentials in source files, commits, screenshots, or logs. Each contributor should create their own `.env`. For hosted deployments, configure secrets as environment variables in the hosting provider.
+The backend loads `.env` from the repository root or backend directory. Existing OS environment variables take precedence. To use MySQL instead of H2, set `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, and `DB_DRIVER=com.mysql.cj.jdbc.Driver` in `.env`. Keep `.env` private: it is ignored by Git. Never put API keys, passwords, or other credentials in source files, commits, screenshots, or logs. Each contributor should create their own `.env`. For hosted deployments, configure secrets as environment variables in the hosting provider.
 
 The Gemini key is sent server-to-server in the `x-goog-api-key` request header; it is never sent to the browser. If a key has been exposed in chat, screenshots, logs, or Git, revoke it and create a replacement.
 
 ## Troubleshooting
-- **MySQL connection refused:** ensure Docker Desktop is running and `docker compose ps` shows the MySQL service healthy.
+- **H2 database file issue:** stop the backend before moving or deleting the `backend/data/` directory; it contains your local database.
 - **Port 3306 already in use:** stop the other MySQL service or change the host side of the Compose port mapping and update `DB_URL`.
 - **Port 8080 already in use:** stop the other process or configure the backend server port.
 - **Frontend cannot reach backend:** keep the backend running on port 8080; Vite proxies `/api` requests to it.
