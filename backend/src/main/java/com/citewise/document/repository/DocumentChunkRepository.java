@@ -8,7 +8,7 @@ import java.util.List;
 public interface DocumentChunkRepository extends JpaRepository<DocumentChunkEntity, Long> {
     List<DocumentChunkEntity> findByDocumentIdOrderByChunkIndexAsc(Long documentId);
     long countByDocumentId(Long documentId);
-    void deleteByDocumentId(Long documentId);    void deleteByDocumentId(Long documentId);
+    void deleteByDocumentId(Long documentId);
 
     @Query("select c from DocumentChunkEntity c join fetch c.document")
     List<DocumentChunkEntity> findAllWithDocument();
