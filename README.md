@@ -35,6 +35,7 @@ CiteWise is a Retrieval-Augmented Generation (RAG) copilot that answers question
 ```powershell
 git clone https://github.com/Chakaliprakash/CiteWise.git
 cd CiteWise
+git checkout feature/backend
 ```
 
 ### 2. Create local configuration
@@ -73,18 +74,16 @@ Open `http://localhost:8080/api/health`. The frontend also checks the API connec
 | `DB_URL` | JDBC URL; defaults to a local file-backed H2 database |
 | `DB_USERNAME` | Database username; defaults to H2 `sa` |
 | `DB_PASSWORD` | Database password; empty by default for local H2 |
-| `DB_DRIVER` | JDBC driver; defaults to H2. Use `com.mysql.cj.jdbc.Driver` for MySQL |
 | `UPLOAD_DIR` | Uploaded document storage directory |
 | `GEMINI_API_KEY` | Your private Gemini Developer API key; required for generated chat answers |
 | `GEMINI_MODEL` | Gemini model name; defaults to `gemini-2.5-flash` |
 
-The backend loads `.env` from the repository root or backend directory. Existing OS environment variables take precedence. To use MySQL instead of H2, set `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, and `DB_DRIVER=com.mysql.cj.jdbc.Driver` in `.env`. Keep `.env` private: it is ignored by Git. Never put API keys, passwords, or other credentials in source files, commits, screenshots, or logs. Each contributor should create their own `.env`. For hosted deployments, configure secrets as environment variables in the hosting provider.
+The backend loads `.env` from the repository root or backend directory. Existing OS environment variables take precedence. JDBC selects the correct driver from the configured JDBC URL, so no separate driver setting is needed. To use MySQL instead of H2, set `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` in `.env`. Keep `.env` private: it is ignored by Git. Never put API keys, passwords, or other credentials in source files, commits, screenshots, or logs. Each contributor should create their own `.env`. For hosted deployments, configure secrets as environment variables in the hosting provider.
 
 The Gemini key is sent server-to-server in the `x-goog-api-key` request header; it is never sent to the browser. If a key has been exposed in chat, screenshots, logs, or Git, revoke it and create a replacement.
 
 ## Troubleshooting
 - **H2 database file issue:** stop the backend before moving or deleting the `backend/data/` directory; it contains your local database.
-- **Port 3306 already in use:** stop the other MySQL service or change the host side of the Compose port mapping and update `DB_URL`.
 - **Port 8080 already in use:** stop the other process or configure the backend server port.
 - **Frontend cannot reach backend:** keep the backend running on port 8080; Vite proxies `/api` requests to it.
 - **Chat returns an API error:** check that `GEMINI_API_KEY` is valid, the selected model is enabled for your key, and your Google AI Studio quota is available. A missing/invalid key affects generated answers, not the ability to start the frontend.
