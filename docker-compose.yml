@@ -1,0 +1,20 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: citewise-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: citewise
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-citewise_local_dev_password}
+    ports:
+      - "3306:3306"
+    volumes:
+      - citewise_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  citewise_mysql_data:
