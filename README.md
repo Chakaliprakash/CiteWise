@@ -35,13 +35,15 @@ From the repository root, create your private environment file:
 Copy-Item .env.example .env
 notepad .env
 ```
-Set your own `DB_PASSWORD` and private Gemini API key. Never commit `.env`, database passwords, or API keys. Each teammate must create their own local `.env`.
+Set your own `DB_PASSWORD` and a valid Gemini Developer API key generated in Google AI Studio. The Gemini key is sent server-to-server in the `x-goog-api-key` request header; it is never sent to the browser. Never commit `.env`, database passwords, or API keys. If a key is pasted into chat, screenshots, logs, or Git, revoke it and create a replacement. Each teammate must create their own local `.env`.
 
 The backend loads `.env` from the repository root or backend directory. Existing OS environment variables take precedence.
 
 Configuration:
 - `GEMINI_API_KEY` — Gemini Developer API key (required for answers).
-- `GEMINI_MODEL` — model name; defaults to `gemini-2.5-flash`.
+- `GEMINI_MODEL` — model name available to your Google AI Studio project; defaults to `gemini-2.5-flash`.
+
+If chat fails, check the HTTP status shown in the CiteWise error: 400 (request/key/model configuration), 401/403 (key or API access), 404 (model name), 429 (quota/rate limit), or 5xx (temporary provider issue). The backend logs the status and model but deliberately does not log the API key or response body.
 - `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` — local MySQL connection.
 - `UPLOAD_DIR` — document storage directory.
 
