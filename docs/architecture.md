@@ -39,3 +39,22 @@ Retrieval results contain chunk ID, document ID, filename, page number where ava
 - `DELETE /api/documents/{id}` removes the document and its database chunks; it also attempts to remove the stored file.
 
 The frontend must treat the document as ready only when the API returns `status: READY`. An `EMPTY` status means the file was readable but yielded no extractable text. Only PDF and TXT are enabled in this first upload milestone.
+
+
+## Retrieval milestone (feature/backend)
+- `POST /api/retrieval/search` accepts a query, optional document IDs, and an optional result limit (default 5, maximum 20).
+- BM25 ranks extracted chunks using term frequency, inverse document frequency, and document-length normalization.
+- A PriorityQueue min-heap selects the highest-scoring K results.
+- Search results include the real chunk ID, document ID, original filename, page number, excerpt, and score.
+- A Trie implementation and unit tests provide the foundation for autocomplete; the HTTP suggestion endpoint is a later integration step.
+
+Example request:
+```json
+{
+  "query": "What are the project deadlines?",
+  "documentIds": [1, 2],
+  "limit": 5
+}
+```
+
+The retrieval API is lexical BM25 at this stage. Gemini answer generation, semantic embeddings, and answer citations are not yet wired into the chat flow.
