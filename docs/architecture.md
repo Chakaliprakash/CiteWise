@@ -28,3 +28,14 @@ Retrieval results contain chunk ID, document ID, filename, page number where ava
 - Store uploads outside the public web root.
 - Never expose provider keys to the browser.
 - Return citations only for chunks that exist.
+
+
+## Implemented document pipeline (feature/backend)
+- `POST /api/documents` accepts a multipart field named `file` and currently supports PDF and TXT up to 20 MB.
+- PDF extraction uses PDFBox one page at a time; TXT is read as UTF-8 and represented as page 1.
+- Text is split into 180-word chunks with 30-word overlap, preserving source page numbers.
+- Original filenames are retained as metadata; files are stored under generated UUID names in the configured upload directory.
+- `GET /api/documents` returns metadata and persisted chunk counts.
+- `DELETE /api/documents/{id}` removes the document and its database chunks; it also attempts to remove the stored file.
+
+The frontend must treat the document as ready only when the API returns `status: READY`. An `EMPTY` status means the file was readable but yielded no extractable text. Only PDF and TXT are enabled in this first upload milestone.
