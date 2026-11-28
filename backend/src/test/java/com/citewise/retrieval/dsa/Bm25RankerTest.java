@@ -15,7 +15,7 @@ class Bm25RankerTest {
                 "Spring Boot Java REST API development"
         );
         var results = ranker.rank(corpus, "Java Spring Boot", text -> text, 3);
-        assertEquals(2, results.get(0).item().contains("Java"));
+        assertTrue(results.get(0).item().contains("Java"));
         assertTrue(results.get(0).score() > results.get(1).score());
         assertTrue(results.stream().noneMatch(result -> result.item().startsWith("Cooking")));
     }
