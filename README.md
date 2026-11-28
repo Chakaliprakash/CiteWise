@@ -3,14 +3,12 @@
 CiteWise is a Retrieval-Augmented Generation (RAG) copilot that answers questions from uploaded documents and shows the source document and page/chunk behind each answer.
 
 ## Current implementation
-- Java 21 + Spring Boot 3 backend foundation.
+- Java 21 + Spring Boot 3 backend.
 - React + Vite responsive dashboard.
 - Health endpoint: `GET /api/health`.
-- Initial in-memory DSA inverted index with unit tests.
-- MySQL schema for documents, chunks, chat sessions, messages, and citations.
-- PDFBox and Apache Tika dependencies for document extraction work.
-
-The upload → extraction → chunking → retrieval → grounded answer → citation pipeline is being implemented in milestones. The starter dashboard currently previews local file selections; it does not claim to have uploaded or indexed them yet.
+- MySQL persistence for documents and extracted chunks.
+- PDFBox extraction, overlapping text chunking, BM25 retrieval, Top-K selection, and Trie data structure.
+- Spring XML configuration for the backend datasource, JPA, and transaction manager.
 
 ## Architecture
 - **Frontend:** React + Vite
@@ -18,7 +16,7 @@ The upload → extraction → chunking → retrieval → grounded answer → cit
 - **Storage:** MySQL for document metadata, chunks, and chat history
 - **Document extraction:** Apache PDFBox and Apache Tika
 - **AI:** Gemini API through server-side environment configuration
-- **Retrieval:** Inverted index, BM25 ranking, optional semantic similarity, and Top-K selection
+- **Retrieval:** BM25 ranking, Top-K selection, and Trie vocabulary support
 
 ## RAG flow
 1. Upload a document.
@@ -40,22 +38,63 @@ docs/           Architecture notes
 ```
 
 ## Local development
-Requirements: Java 21+, Node.js 20+, and MySQL 8+.
 
-Backend:
-```bash
+Requirements: Java 21+, Maven, and MySQL 8+.
+
+### 1. Create the database
+
+Run this once in MySQL:
+
+```sql
+CREATE DATABASE citewise;
+```
+
+### 2. Configure the backend
+
+The backend uses `backend/src/main/resources/applicationContext.xml`. There is no `application.yml` or `application.properties`.
+
+In Windows PowerShell, set the database environment variables in the terminal you will use to run the app:
+
+```powershell
+$env:DB_URL="jdbc:mysql://localhost:3306/citewise?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+$env:DB_USERNAME="root"
+$env:DB_PASSWORD="YOUR_LOCAL_MYSQL_PASSWORD"
+```
+
+Replace the placeholder with your local MySQL password. Do not commit real passwords, API keys, or local environment files to GitHub.
+
+Optional settings:
+
+```powershell
+$env:UPLOAD_DIR="./uploads"
+$env:GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
+```
+
+### 3. Run the backend
+
+```powershell
 cd backend
 mvn spring-boot:run
 ```
 
-Frontend:
-```bash
+The API starts at `http://localhost:8080`.
+
+### 4. Run the frontend
+
+Open a second terminal:
+
+```powershell
 cd frontend
 npm install
 npm run dev
 ```
 
-Configure secrets through environment variables. Never commit API keys or database passwords.
+## Backend API quick check
+- `GET /api/health`
+- `POST /api/documents` — multipart field: `file`
+- `GET /api/documents`
+- `DELETE /api/documents/{id}`
+- `POST /api/retrieval/search` — JSON: `{"query":"What is Java?","limit":5}`
 
 ## Team ownership
 - **Prakash — Backend & integration:** Spring Boot APIs, document pipeline, persistence, AI orchestration, integration.
