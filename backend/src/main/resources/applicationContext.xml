@@ -9,7 +9,22 @@
            http://www.springframework.org/schema/tx https://www.springframework.org/schema/tx/spring-tx.xsd">
 
     <!-- Resolve configuration from environment variables without committing secrets. -->
-    <bean class="org.springframework.context.support.PropertySourcesPlaceholderConfigurer"/>
+    <bean class="org.springframework.context.support.PropertySourcesPlaceholderConfigurer">
+        <property name="properties">
+            <props>
+                <prop key="citewise.storage.upload-dir">${UPLOAD_DIR:./uploads}</prop>
+                <prop key="citewise.ai.gemini-api-key">${GEMINI_API_KEY:}</prop>
+            </props>
+        </property>
+    </bean>
+
+    <!-- Preserve the 20 MB upload limit previously defined in YAML. -->
+    <bean id="multipartConfigElement" class="jakarta.servlet.MultipartConfigElement">
+        <constructor-arg value=""/>
+        <constructor-arg value="20971520"/>
+        <constructor-arg value="20971520"/>
+        <constructor-arg value="0"/>
+    </bean>
 
     <bean id="dataSource" class="com.zaxxer.hikari.HikariDataSource" destroy-method="close">
         <property name="jdbcUrl"
