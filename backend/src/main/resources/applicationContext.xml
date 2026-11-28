@@ -19,7 +19,7 @@
         <constructor-arg value="20971520"/><constructor-arg value="0"/>
     </bean>
     <bean id="dataSource" class="com.zaxxer.hikari.HikariDataSource" destroy-method="close">
-        <property name="jdbcUrl" value="${DB_URL:jdbc:h2:file:./data/citewise;AUTO_SERVER=TRUE;DB_CLOSE_ON_EXIT=FALSE}"/>
+        <property name="jdbcUrl" value="${DB_URL:jdbc:h2:file:./data/citewise}"/>
         <property name="username" value="${DB_USERNAME:sa}"/>
         <property name="password" value="${DB_PASSWORD:}"/>
         <!-- Let JDBC auto-detect the driver from DB_URL. This prevents a stale
