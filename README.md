@@ -42,7 +42,7 @@ git checkout feature/backend
 ```powershell
 Copy-Item .env.example .env
 ```
-The example uses a local file-backed H2 database, so no Docker, MySQL server, or database password is required. The database is stored under `backend/data/` when you start the backend from the `backend` folder. Add your own `GEMINI_API_KEY` to `.env` to enable AI answers. Without a key, the backend and document retrieval can still start, but Gemini chat generation cannot work.
+The example uses a local file-backed H2 database (`jdbc:h2:file:./data/citewise`), so no Docker, MySQL server, or database password is required. The database is stored under `backend/data/` when you start the backend from the `backend` folder. Add your own `GEMINI_API_KEY` to `.env` to enable AI answers. Without a key, the backend and document retrieval can still start, but Gemini chat generation cannot work.
 
 ### 3. Start the backend
 Open a terminal at the repository root:
