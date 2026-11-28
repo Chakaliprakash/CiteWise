@@ -1,104 +1,102 @@
 # CiteWise — Source-Cited Document Q&A Assistant
 
-CiteWise is a Retrieval-Augmented Generation (RAG) copilot that answers questions from uploaded documents and shows the source document and page/chunk behind each answer.
+CiteWise is a Retrieval-Augmented Generation (RAG) copilot that answers questions from uploaded documents and returns source document/page/chunk citations.
 
 ## Current implementation
 - Java 21 + Spring Boot 3 backend.
 - React + Vite responsive dashboard.
-- Health endpoint: `GET /api/health`.
 - MySQL persistence for documents and extracted chunks.
 - PDFBox extraction, overlapping text chunking, BM25 retrieval, Top-K selection, and Trie data structure.
-- Spring XML configuration for the backend datasource, JPA, and transaction manager.
+- Gemini-powered answer generation using retrieved document evidence.
+- Source citations containing document ID, filename, page number, chunk ID, excerpt, and relevance score.
 - Local `.env` loading for developer-specific configuration.
 
-## Architecture
-- **Frontend:** React + Vite
-- **Backend:** Java 21, Spring Boot 3
-- **Storage:** MySQL for document metadata, chunks, and chat history
-- **Document extraction:** Apache PDFBox and Apache Tika
-- **AI:** Gemini API through server-side environment configuration
-- **Retrieval:** BM25 ranking, Top-K selection, and Trie vocabulary support
-
 ## RAG flow
-1. Upload a document.
+1. Upload a PDF or TXT document.
 2. Extract text and page metadata.
-3. Split text into overlapping chunks.
-4. Index chunks for retrieval.
-5. Retrieve and rank relevant chunks for a question.
-6. Generate an answer using only retrieved evidence.
-7. Return citations that point to the actual source document and page.
+3. Split text into overlapping chunks and persist them.
+4. Retrieve relevant chunks with BM25.
+5. Send only retrieved excerpts to Gemini with grounding instructions.
+6. Return the answer and source references.
+7. If retrieval finds no matching evidence, return an insufficient-evidence response without calling Gemini.
 
-**Grounding rule:** If retrieved sources do not support an answer, CiteWise must say it cannot find enough evidence. It must never invent citations or page numbers.
-
-## Repository layout
-```
-frontend/       React application
-backend/        Spring Boot application
-database/       SQL schema
-docs/           Architecture notes
-.env.example    Safe local configuration template
-```
+**Grounding rule:** CiteWise instructs the model to answer only from retrieved evidence. Generative models can still make mistakes, so verify cited excerpts.
 
 ## Local development
-
 Requirements: Java 21+, Maven, and MySQL 8+.
 
-### 1. Create the database
-
-Run this once in MySQL:
-
+Create the database once in MySQL:
 ```sql
 CREATE DATABASE citewise;
 ```
 
-### 2. Configure local environment
-
-From the repository root, copy the example file:
-
-**Windows PowerShell**
+From the repository root, create your private environment file:
 ```powershell
 Copy-Item .env.example .env
+notepad .env
 ```
+Set your own `DB_PASSWORD` and private Gemini API key. Never commit `.env`, database passwords, or API keys. Each teammate must create their own local `.env`.
 
-**macOS / Linux**
-```bash
-cp .env.example .env
-```
+The backend loads `.env` from the repository root or backend directory. Existing OS environment variables take precedence.
 
-Open `.env` and set `DB_PASSWORD` to your own local MySQL password. Keep `.env` private; it is ignored by Git. Never commit real passwords or API keys. Each teammate creates their own `.env` file on their machine.
+Configuration:
+- `GEMINI_API_KEY` — Gemini Developer API key (required for answers).
+- `GEMINI_MODEL` — model name; defaults to `gemini-2.5-flash`.
+- `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` — local MySQL connection.
+- `UPLOAD_DIR` — document storage directory.
 
-The backend loads `.env` automatically whether you launch it from the repository root or the `backend` directory. Existing operating-system environment variables take precedence over values in `.env`.
-
-Optional settings include `UPLOAD_DIR` and `GEMINI_API_KEY`.
-
-### 3. Run the backend
-
-From the repository root:
-
+Run backend:
 ```powershell
 cd backend
 mvn clean test
 mvn spring-boot:run
 ```
-
 The API starts at `http://localhost:8080`.
 
-### 4. Run the frontend
-
-Open a second terminal:
-
+Run frontend in another terminal:
 ```powershell
 cd frontend
 npm install
 npm run dev
 ```
 
-## Backend API quick check
-- `GET /api/health`
-- `POST /api/documents` — multipart field: `file`
-- `GET /api/documents`
-- `DELETE /api/documents/{id}`
-- `POST /api/retrieval/search` — JSON: `{"query":"What is Java?","limit":5}`
+## Backend API
+- `GET /api/health` — health check.
+- `POST /api/documents` — upload PDF/TXT; multipart field: `file`.
+- `GET /api/documents` — list uploaded documents.
+- `DELETE /api/documents/{id}` — delete a document and its chunks.
+- `POST /api/retrieval/search` — lexical retrieval.
+- `POST /api/chat` — retrieve evidence and generate an answer with citations.
+
+### Chat request
+```json
+{
+  "query": "What does the document say about RAG?",
+  "documentIds": [],
+  "limit": 5
+}
+```
+`documentIds` is optional; omit it or pass an empty array to search all READY documents. `limit` defaults to 5 and is capped at 10 for chat.
+
+### Chat response shape
+```json
+{
+  "answer": "RAG retrieves relevant chunks before answer generation. [S1]",
+  "grounded": true,
+  "citations": [
+    {
+      "sourceId": "S1",
+      "chunkId": 12,
+      "documentId": 3,
+      "filename": "notes.pdf",
+      "pageNumber": 2,
+      "excerpt": "Relevant source text...",
+      "relevanceScore": 1.42
+    }
+  ]
+}
+```
+The `[S1]` marker maps to `sourceId` in `citations`. If retrieval finds no matching evidence, the endpoint returns an insufficient-evidence answer and an empty citations list without calling Gemini.
 
 ## Team ownership
 - **Prakash — Backend & integration:** Spring Boot APIs, document pipeline, persistence, AI orchestration, integration.
@@ -110,4 +108,4 @@ npm run dev
 - `feature/frontend`
 - `feature/dsa-engine`
 
-Integrate reviewed work into `main` after builds and tests pass.
+Integrate reviewed work into `main` only after builds and tests pass.
