@@ -1,0 +1,74 @@
+:root {
+  /* Core Enterprise Palette */
+  --cw-obsidian: #0B1220;
+  --cw-navy: #111C30;
+  --cw-navy-hover: #192844;
+  --cw-navy-muted: #1E2E4D;
+
+  --cw-canvas: #F5F7FA;
+  --cw-white: #FFFFFF;
+  --cw-surface-subtle: #F8FAFC;
+  --cw-surface-hover: #F1F5F9;
+
+  --cw-gold: #C8A252;
+  --cw-gold-hover: #B8913F;
+  --cw-gold-dark: #947228;
+  --cw-gold-soft: rgba(200, 162, 82, 0.12);
+  --cw-gold-border: rgba(200, 162, 82, 0.38);
+
+  --cw-text-primary: #0F172A;
+  --cw-text-secondary: #334155;
+  --cw-slate: #64748B;
+  --cw-text-muted: #94A3B8;
+
+  --cw-border: #E2E8F0;
+  --cw-border-strong: #CBD5E1;
+
+  --cw-success: #10B981;
+  --cw-success-dark: #047857;
+  --cw-success-bg: #ECFDF5;
+  --cw-success-border: #A7F3D0;
+
+  --cw-error: #EF4444;
+  --cw-error-dark: #B91C1C;
+  --cw-error-bg: #FEF2F2;
+  --cw-error-border: #FECACA;
+
+  --cw-warning: #D97706;
+  --cw-warning-bg: #FFFBEB;
+  --cw-warning-border: #FDE68A;
+
+  --cw-pdf-bg: #FEF2F2;
+  --cw-pdf-text: #B91C1C;
+  --cw-pdf-border: #FECACA;
+
+  --cw-txt-bg: #EFF6FF;
+  --cw-txt-text: #1D4ED8;
+  --cw-txt-border: #BFDBFE;
+
+  /* Typography */
+  --cw-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --cw-font-display: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --cw-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Layout */
+  --cw-sidebar-width: 256px;
+  --cw-sidebar-collapsed: 70px;
+  --cw-topbar-height: 58px;
+
+  /* Radii */
+  --cw-radius-sm: 6px;
+  --cw-radius-md: 8px;
+  --cw-radius-lg: 12px;
+  --cw-radius-xl: 14px;
+
+  /* Elevation */
+  --cw-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --cw-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --cw-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --cw-shadow-lg: 0 20px 44px rgba(11, 18, 32, 0.18);
+
+  /* Motion */
+  --cw-ease: cubic-bezier(0.2, 0, 0, 1);
+  --cw-duration: 160ms;
+}

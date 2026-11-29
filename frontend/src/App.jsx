@@ -1,226 +1,417 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  BookOpen, FileText, Search, Sparkles, UploadCloud, MessageSquareText,
-  ShieldCheck, ArrowUpRight, Plus, Menu, Trash2, LoaderCircle, Send,
-  CheckCircle2, AlertCircle, ExternalLink, RefreshCw, X
-} from "lucide-react";
+  checkHealth,
+  deleteDocument as apiDeleteDocument,
+  fetchDocuments,
+  uploadDocumentWithProgress
+} from "./api/client.js";
+import ErrorBoundary from "./components/ErrorBoundary.jsx";
+import Sidebar from "./components/Sidebar.jsx";
+import TopBar from "./components/TopBar.jsx";
+import ToastStack from "./components/ToastStack.jsx";
+import CommandPaletteModal from "./components/CommandPaletteModal.jsx";
 
-const rawApiUrl = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
-const API = rawApiUrl ? (rawApiUrl.endsWith("/api") ? rawApiUrl : `${rawApiUrl}/api`) : "/api";
-const formatSize = (bytes = 0) => bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-const prettyStatus = (status) => (status || "UNKNOWN").toLowerCase().replace(/^./, c => c.toUpperCase());
+const AskDocumentsPage = lazy(() => import("./pages/AskDocumentsPage.jsx"));
+const MyLibraryPage = lazy(() => import("./pages/MyLibraryPage.jsx"));
+const DocumentDetailsPage = lazy(() => import("./pages/DocumentDetailsPage.jsx"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage.jsx"));
 
-async function apiRequest(path, options = {}) {
-  const response = await fetch(`${API}${path}`, options);
-  const text = await response.text();
-  let data = null;
-  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
-  if (!response.ok) {
-    const message = data && typeof data === "object"
-      ? data.message || data.error || data.detail || `Request failed (${response.status})`
-      : data || `Request failed (${response.status})`;
-    throw new Error(message);
+function parseHashRoute() {
+  const raw = window.location.hash.replace(/^#\/?/, "");
+  if (raw.startsWith("documents/")) {
+    const id = Number(raw.slice("documents/".length));
+    if (Number.isFinite(id) && id > 0) return { view: "document", documentId: id };
   }
-  return data;
+  if (["ask", "library", "recent", "favorites", "settings"].includes(raw)) {
+    return { view: raw, documentId: null };
+  }
+  return { view: "ask", documentId: null };
+}
+
+function readStorage(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function PageFallback() {
+  return (
+    <div className="card" style={{ padding: 24 }}>
+      <div className="skeleton" style={{ height: 22, width: 220, marginBottom: 14 }} />
+      <div className="skeleton" style={{ height: 14, width: "60%", marginBottom: 24 }} />
+      <div className="skeleton" style={{ height: 120, width: "100%" }} />
+    </div>
+  );
 }
 
 export default function App() {
-  const [question, setQuestion] = useState("");
+  const [route, setRoute] = useState(parseHashRoute);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+
   const [documents, setDocuments] = useState([]);
-  const [selectedIds, setSelectedIds] = useState([]);
-  const [messages, setMessages] = useState([]);
-  const [notice, setNotice] = useState("Connecting to your CiteWise workspace…");
-  const [noticeType, setNoticeType] = useState("info");
-  const [apiOnline, setApiOnline] = useState(false);
   const [loadingDocs, setLoadingDocs] = useState(true);
-  const [uploading, setUploading] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const fileInput = useRef(null);
-  const chatEnd = useRef(null);
+  const [syncing, setSyncing] = useState(false);
+  const [apiOnline, setApiOnline] = useState(false);
 
-  const readyCount = useMemo(() => documents.filter(d => d.status === "READY").length, [documents]);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [favoriteIds, setFavoriteIds] = useState(() => readStorage("cw_favorites", []));
+  const [retrievalLimit, setRetrievalLimit] = useState(() => readStorage("cw_limit", 5));
+  const [researchResults, setResearchResults] = useState([]);
+  const [pendingPrompt, setPendingPrompt] = useState(null);
+  const [uploadQueue, setUploadQueue] = useState([]);
+  const [toasts, setToasts] = useState([]);
 
-  const notify = (message, type = "info") => {
-    setNotice(message);
-    setNoticeType(type);
-  };
+  const syncAbortRef = useRef(null);
+  const globalUploadRef = useRef(null);
 
-  const loadDocuments = useCallback(async () => {
-    setLoadingDocs(true);
+  const notify = useCallback((message, type = "info") => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-3), { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4500);
+  }, []);
+
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const navigate = useCallback((view, documentId = null) => {
+    const targetHash = view === "document" && documentId ? `#/documents/${documentId}` : `#/${view}`;
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash;
+    }
+    setRoute({ view, documentId });
+  }, []);
+
+  useEffect(() => {
+    const onHashChange = () => setRoute(parseHashRoute());
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommandOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const syncWorkspace = useCallback(
+    async ({ silent = false } = {}) => {
+      syncAbortRef.current?.abort();
+      const controller = new AbortController();
+      syncAbortRef.current = controller;
+
+      setSyncing(true);
+      try {
+        const [health, docs] = await Promise.all([
+          checkHealth(controller.signal),
+          fetchDocuments(controller.signal)
+        ]);
+        const docList = Array.isArray(docs) ? docs : [];
+        const docIdSet = new Set(docList.map((d) => d.id));
+
+        setApiOnline(health?.status === "UP");
+        setDocuments(docList);
+        setSelectedIds((prev) => prev.filter((id) => docIdSet.has(id)));
+        setFavoriteIds((prev) => {
+          const pruned = prev.filter((id) => docIdSet.has(id));
+          try {
+            localStorage.setItem("cw_favorites", JSON.stringify(pruned));
+          } catch {
+            // ignore storage quota errors
+          }
+          return pruned;
+        });
+
+        if (!silent) {
+          notify(`Synchronized · ${docList.length} document(s) in library.`, "success");
+        }
+      } catch (error) {
+        if (error.name === "AbortError") return;
+        setApiOnline(false);
+        notify(`Backend unreachable: ${error.message}`, "error");
+      } finally {
+        if (syncAbortRef.current === controller) {
+          setLoadingDocs(false);
+          setSyncing(false);
+        }
+      }
+    },
+    [notify]
+  );
+
+  useEffect(() => {
+    syncWorkspace({ silent: true });
+    return () => syncAbortRef.current?.abort();
+  }, [syncWorkspace]);
+
+  const handleToggleSelect = useCallback((id) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]));
+  }, []);
+
+  const handleToggleFavorite = useCallback((id) => {
+    setFavoriteIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id];
+      try {
+        localStorage.setItem("cw_favorites", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  const handleChangeRetrievalLimit = useCallback((limit) => {
+    setRetrievalLimit(limit);
     try {
-      const [health, docs] = await Promise.all([
-        apiRequest("/health"),
-        apiRequest("/documents")
-      ]);
-      setApiOnline(health?.status === "UP");
-      setDocuments(Array.isArray(docs) ? docs : []);
-      setSelectedIds(current => current.filter(id => (docs || []).some(d => d.id === id)));
-      notify(`Connected · ${(docs || []).length} document(s) in your library.`, "success");
-    } catch (error) {
-      setApiOnline(false);
-      notify(`Cannot reach the backend. Start Spring Boot on port 8080. ${error.message}`, "error");
-    } finally {
-      setLoadingDocs(false);
+      localStorage.setItem("cw_limit", JSON.stringify(limit));
+    } catch {
+      // ignore
     }
   }, []);
 
-  useEffect(() => { loadDocuments(); }, [loadDocuments]);
-  useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, asking]);
+  const handleUploadFiles = useCallback(
+    async (files) => {
+      for (const file of files) {
+        const itemId = `${Date.now()}-${file.name}-${Math.random().toString(36).slice(2, 6)}`;
+        setUploadQueue((prev) => [
+          ...prev,
+          { id: itemId, name: file.name, progress: 0, phase: "uploading", error: null }
+        ]);
 
-  async function uploadFiles(event) {
-    const files = Array.from(event.target.files || []);
-    if (!files.length) return;
-    setUploading(true);
-    let uploaded = 0;
-    const failures = [];
-    for (const file of files) {
-      const form = new FormData();
-      form.append("file", file);
-      try {
-        await apiRequest("/documents", { method: "POST", body: form });
-        uploaded++;
-      } catch (error) {
-        failures.push(`${file.name}: ${error.message}`);
+        try {
+          await uploadDocumentWithProgress(file, (percent, phase) => {
+            setUploadQueue((prev) =>
+              prev.map((item) => (item.id === itemId ? { ...item, progress: percent, phase } : item))
+            );
+          });
+          setUploadQueue((prev) =>
+            prev.map((item) =>
+              item.id === itemId ? { ...item, progress: 100, phase: "done" } : item
+            )
+          );
+          notify(`Uploaded and indexed "${file.name}".`, "success");
+          await syncWorkspace({ silent: true });
+        } catch (error) {
+          setUploadQueue((prev) =>
+            prev.map((item) =>
+              item.id === itemId
+                ? { ...item, phase: "error", error: error.message || "Upload failed" }
+                : item
+            )
+          );
+          notify(`Failed to upload "${file.name}": ${error.message}`, "error");
+        } finally {
+          setTimeout(() => {
+            setUploadQueue((prev) => prev.filter((item) => item.id !== itemId));
+          }, 4000);
+        }
       }
-    }
-    await loadDocuments();
-    setUploading(false);
-    if (failures.length) notify(`${uploaded} uploaded; ${failures.length} failed. ${failures.join(" | ")}`, "error");
-    else notify(`${uploaded} document(s) uploaded and indexed successfully.`, "success");
-    event.target.value = "";
-  }
+    },
+    [notify, syncWorkspace]
+  );
 
-  async function deleteDocument(document) {
-    if (!window.confirm(`Delete "${document.filename}" and its indexed chunks?`)) return;
-    try {
-      await apiRequest(`/documents/${document.id}`, { method: "DELETE" });
-      setDocuments(current => current.filter(d => d.id !== document.id));
-      setSelectedIds(current => current.filter(id => id !== document.id));
-      notify(`Deleted ${document.filename}.`, "success");
-    } catch (error) {
-      notify(`Could not delete document: ${error.message}`, "error");
-    }
-  }
+  const handleDeleteDocument = useCallback(
+    async (doc) => {
+      try {
+        await apiDeleteDocument(doc.id);
+        setDocuments((prev) => prev.filter((d) => d.id !== doc.id));
+        setSelectedIds((prev) => prev.filter((id) => id !== doc.id));
+        setFavoriteIds((prev) => prev.filter((id) => id !== doc.id));
+        notify(`Deleted "${doc.filename}".`, "success");
+      } catch (error) {
+        notify(`Could not delete "${doc.filename}": ${error.message}`, "error");
+        throw error;
+      }
+    },
+    [notify]
+  );
 
-  function toggleDocument(id) {
-    setSelectedIds(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]);
-  }
+  const handleAskDocument = useCallback(
+    (docId) => {
+      setSelectedIds([docId]);
+      navigate("ask");
+    },
+    [navigate]
+  );
 
-  async function ask(event) {
-    event.preventDefault();
-    const prompt = question.trim();
-    if (!prompt || asking) return;
-    if (!apiOnline) {
-      notify("Backend is offline. Start the Spring Boot application and refresh the workspace.", "error");
-      return;
-    }
-    setQuestion("");
-    setMessages(current => [...current, { role: "user", content: prompt }]);
-    setAsking(true);
-    try {
-      const payload = { query: prompt, limit: 5 };
-      if (selectedIds.length) payload.documentIds = selectedIds;
-      const result = await apiRequest("/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      setMessages(current => [...current, {
-        role: "assistant",
-        content: result?.answer || "CiteWise returned an empty answer.",
-        grounded: Boolean(result?.grounded),
-        citations: Array.isArray(result?.citations) ? result.citations : []
-      }]);
-      notify(result?.grounded ? "Answer generated using retrieved document evidence." : "No relevant evidence was found in the selected documents.", result?.grounded ? "success" : "info");
-    } catch (error) {
-      setMessages(current => [...current, { role: "error", content: error.message || "The chat request failed." }]);
-      notify(`Chat request failed: ${error.message}`, "error");
-    } finally {
-      setAsking(false);
-    }
-  }
+  const handleAskWithPrompt = useCallback(
+    (docId, prompt) => {
+      setSelectedIds([docId]);
+      setPendingPrompt(prompt);
+      navigate("ask");
+    },
+    [navigate]
+  );
 
-  return <div className="shell">
-    <aside className={menuOpen ? "sidebar open" : "sidebar"}>
-      <a className="brand" href="#"><span className="brand-mark"><BookOpen size={20}/></span><span>CiteWise<small>DOCUMENT INTELLIGENCE</small></span></a>
-      <div className="side-label">WORKSPACE</div>
-      <button className="nav active" onClick={() => setMenuOpen(false)}><MessageSquareText size={17}/>Ask documents</button>
-      <button className="nav" onClick={() => { document.getElementById("document-library")?.scrollIntoView({ behavior: "smooth" }); setMenuOpen(false); }}><FileText size={17}/>My library <span className="count">{documents.length}</span></button>
-      <div className="side-bottom">
-        <div className="privacy"><ShieldCheck size={18}/><span><b>Your sources stay yours</b><small>Answers grounded in your files</small></span></div>
-        <div className="profile"><span className="avatar">CW</span><span><b>My workspace</b><small>Document assistant</small></span></div>
+  const activeDocument = useMemo(
+    () => (route.view === "document" ? documents.find((d) => d.id === route.documentId) || null : null),
+    [route, documents]
+  );
+
+  const breadcrumbs = useMemo(() => {
+    const base = [{ label: "Default Workspace", route: "ask" }];
+    switch (route.view) {
+      case "library":
+        return [...base, { label: "My Library" }];
+      case "recent":
+        return [...base, { label: "Recent" }];
+      case "favorites":
+        return [...base, { label: "Favorites" }];
+      case "settings":
+        return [...base, { label: "Settings" }];
+      case "document":
+        return [
+          ...base,
+          { label: "My Library", route: "library" },
+          { label: activeDocument?.filename || `Document #${route.documentId}` }
+        ];
+      case "ask":
+      default:
+        return [...base, { label: "Ask Documents" }];
+    }
+  }, [route, activeDocument]);
+
+  const handleTriggerQuickUpload = useCallback(() => {
+    globalUploadRef.current?.click();
+  }, []);
+
+  const handleGlobalUploadChange = useCallback(
+    (event) => {
+      const files = Array.from(event.target.files || []);
+      if (files.length) {
+        navigate("library");
+        handleUploadFiles(files);
+      }
+      event.target.value = "";
+    },
+    [navigate, handleUploadFiles]
+  );
+
+  return (
+    <div className="app-shell">
+      <input
+        ref={globalUploadRef}
+        type="file"
+        accept=".pdf,.txt"
+        multiple
+        className="sr-only"
+        onChange={handleGlobalUploadChange}
+      />
+
+      <Sidebar
+        activeRoute={route.view}
+        onNavigate={(view) => navigate(view)}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+        documentCount={documents.length}
+        favoriteCount={favoriteIds.length}
+        apiOnline={apiOnline}
+        onQuickUpload={handleTriggerQuickUpload}
+      />
+
+      <div className="main-area">
+        <TopBar
+          breadcrumbs={breadcrumbs}
+          onNavigate={(view) => navigate(view)}
+          apiOnline={apiOnline}
+          syncing={syncing}
+          onRefresh={() => syncWorkspace()}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onOpenCommandPalette={() => setCommandOpen(true)}
+        />
+
+        <main className="page-content">
+          <ErrorBoundary onReset={() => navigate("ask")}>
+            <Suspense fallback={<PageFallback />}>
+              {route.view === "ask" && (
+                <AskDocumentsPage
+                  documents={documents}
+                  selectedIds={selectedIds}
+                  onToggleSelect={handleToggleSelect}
+                  onClearSelection={() => setSelectedIds([])}
+                  apiOnline={apiOnline}
+                  retrievalLimit={retrievalLimit}
+                  results={researchResults}
+                  onAddResult={(entry) => setResearchResults((prev) => [entry, ...prev])}
+                  pendingPrompt={pendingPrompt}
+                  onConsumePendingPrompt={() => setPendingPrompt(null)}
+                  onOpenDocument={(id) => navigate("document", id)}
+                  onNavigate={(view) => navigate(view)}
+                  onQuickUpload={handleTriggerQuickUpload}
+                  notify={notify}
+                />
+              )}
+
+              {(route.view === "library" ||
+                route.view === "recent" ||
+                route.view === "favorites") && (
+                <MyLibraryPage
+                  mode={route.view}
+                  documents={documents}
+                  loading={loadingDocs}
+                  selectedIds={selectedIds}
+                  favoriteIds={favoriteIds}
+                  uploadQueue={uploadQueue}
+                  onUploadFiles={handleUploadFiles}
+                  onDeleteDocument={handleDeleteDocument}
+                  onToggleSelect={handleToggleSelect}
+                  onToggleFavorite={handleToggleFavorite}
+                  onOpenDocument={(id) => navigate("document", id)}
+                  onAskDocument={handleAskDocument}
+                  onRefresh={() => syncWorkspace()}
+                />
+              )}
+
+              {route.view === "document" && (
+                <DocumentDetailsPage
+                  document={activeDocument}
+                  isFavorite={favoriteIds.includes(route.documentId)}
+                  onToggleFavorite={handleToggleFavorite}
+                  onBack={() => navigate("library")}
+                  onAskWithPrompt={handleAskWithPrompt}
+                  onDeleteDocument={handleDeleteDocument}
+                  notify={notify}
+                />
+              )}
+
+              {route.view === "settings" && (
+                <SettingsPage
+                  retrievalLimit={retrievalLimit}
+                  onChangeRetrievalLimit={handleChangeRetrievalLimit}
+                  apiOnline={apiOnline}
+                  syncing={syncing}
+                  onRefresh={() => syncWorkspace()}
+                  documentCount={documents.length}
+                />
+              )}
+            </Suspense>
+          </ErrorBoundary>
+        </main>
       </div>
-    </aside>
 
-    <main className="main">
-      <header className="topbar">
-        <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu"><Menu size={19}/></button>
-        <div>Workspace <span>/</span> <b>Ask documents</b></div>
-        <div className="top-status"><i className={apiOnline ? "online" : "offline"}/>{apiOnline ? "Backend connected" : "Backend offline"}<button onClick={loadDocuments} title="Refresh workspace"><RefreshCw size={16}/></button></div>
-      </header>
+      <CommandPaletteModal
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        documents={documents}
+        onNavigate={(view) => navigate(view)}
+        onOpenDocument={(id) => navigate("document", id)}
+      />
 
-      <section className="hero">
-        <div className="eyebrow"><Sparkles size={14}/> YOUR DOCUMENTS, UNDERSTOOD</div>
-        <h1>Answers you can <em>verify.</em></h1>
-        <p>Ask questions across your documents. Get clear answers with citations that take you straight to the source.</p>
-        <form className="askbox" onSubmit={ask}>
-          <Search size={19}/>
-          <input value={question} onChange={e => setQuestion(e.target.value)} placeholder="Ask anything about your documents…" disabled={asking}/>
-          <button disabled={asking || !question.trim()}>{asking ? <><LoaderCircle className="spin" size={16}/>Thinking…</> : <>Ask CiteWise <ArrowUpRight size={16}/></>}</button>
-        </form>
-        <div className="suggestions"><span>TRY ASKING</span>{["Summarize the key points","Explain the main concepts","What are the important dates?"].map(item => <button key={item} onClick={() => setQuestion(item)}>{item}</button>)}</div>
-      </section>
-
-      <section className="grid">
-        <div className="library" id="document-library">
-          <div className="section-head">
-            <div><span className="eyebrow muted">YOUR KNOWLEDGE BASE</span><h2>Document library</h2></div>
-            <label className={uploading ? "upload disabled" : "upload"}><UploadCloud size={16}/>{uploading ? "Uploading…" : "Add documents"}<input ref={fileInput} type="file" accept=".pdf,.txt" multiple onChange={uploadFiles} disabled={uploading}/></label>
-          </div>
-          <div className="library-tools">
-            <span>{readyCount} ready · {documents.length} total</span>
-            <button onClick={loadDocuments} disabled={loadingDocs}><RefreshCw size={13}/> Refresh</button>
-          </div>
-          <div className="files">
-            {loadingDocs && <div className="empty-state"><LoaderCircle className="spin" size={18}/>Loading your documents…</div>}
-            {!loadingDocs && documents.length === 0 && <div className="empty-state"><FileText size={21}/><b>No documents yet</b><span>Upload a PDF or TXT file to build your searchable knowledge base.</span></div>}
-            {!loadingDocs && documents.map(doc => <div className="file-row" key={doc.id}>
-              <label className="doc-select" title="Include this document in chat"><input type="checkbox" checked={selectedIds.includes(doc.id)} onChange={() => toggleDocument(doc.id)}/></label>
-              <span className="file-icon"><FileText size={19}/></span>
-              <span className="file-info"><b>{doc.filename}</b><small>{formatSize(doc.fileSize)} · {doc.pageCount ?? "—"} page(s) · {doc.chunkCount ?? 0} chunks</small></span>
-              <span className={`file-state ${doc.status === "READY" ? "ready" : "pending"}`}><i/>{prettyStatus(doc.status)}</span>
-              <button className="icon-button delete-doc" onClick={() => deleteDocument(doc)} title="Delete document"><Trash2 size={15}/></button>
-            </div>)}
-          </div>
-          <div className="library-foot">{documents.length} files in this workspace <span>PDF · TXT</span></div>
-        </div>
-
-        <aside className="right-col">
-          <div className="trust"><span className="trust-icon"><ShieldCheck size={19}/></span><h3>Every answer has a source.</h3><p>CiteWise retrieves relevant passages before generating an answer. Review the cited excerpts to verify the response.</p><div className="trust-foot">● SOURCE-TRACEABLE BY DESIGN</div></div>
-          <div className="how"><span className="eyebrow muted">HOW IT WORKS</span><h3>From file to insight</h3>{[["01","Upload","Extract and index your documents"],["02","Retrieve","Find the most relevant passages"],["03","Verify","Review answers with citations"]].map(step => <div className="step" key={step[0]}><b>{step[0]}</b><span><strong>{step[1]}</strong><small>{step[2]}</small></span></div>)}</div>
-        </aside>
-      </section>
-
-      <section className="conversation">
-        <div className="conversation-head"><div><span className="eyebrow muted">CITEWISE ASSISTANT</span><h2>Conversation</h2></div><span>{selectedIds.length ? `${selectedIds.length} selected source(s)` : "Searching all ready documents"}</span></div>
-        {messages.length === 0 && <div className="conversation-empty"><MessageSquareText size={22}/><b>Your document conversation starts here</b><span>Upload a document, then ask a question. Answers will include source citations.</span></div>}
-        <div className="messages">
-          {messages.map((message, index) => <article className={`message ${message.role}`} key={index}>
-            <div className="message-label">{message.role === "user" ? "YOU" : message.role === "error" ? "REQUEST ERROR" : "CITEWISE"}{message.role === "assistant" && <span className={message.grounded ? "grounded" : "ungrounded"}>{message.grounded ? <><CheckCircle2 size={12}/> Evidence retrieved</> : <><AlertCircle size={12}/> Insufficient evidence</>}</span>}</div>
-            <p>{message.content}</p>
-            {message.citations?.length > 0 && <div className="citations"><b>Sources used</b>{message.citations.map(citation => <div className="citation" key={citation.sourceId || citation.chunkId}>
-              <div><span className="source-tag">[{citation.sourceId}]</span><strong>{citation.filename}</strong><small>Page {citation.pageNumber ?? "—"} · Chunk {citation.chunkId}</small></div>
-              <p>{citation.excerpt}</p>
-            </div>)}</div>}
-          </article>)}
-          {asking && <article className="message assistant"><div className="message-label">CITEWISE</div><p className="thinking"><LoaderCircle className="spin" size={16}/> Searching your documents and preparing an answer…</p></article>}
-          <div ref={chatEnd}/>
-        </div>
-      </section>
-
-      <div className={`notice ${noticeType}`}><i/>{notice}</div>
-      <footer>© 2026 CiteWise <span>Built for answers you can trust.</span></footer>
-    </main>
-  </div>;
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
+    </div>
+  );
 }
