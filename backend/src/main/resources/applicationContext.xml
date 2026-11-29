@@ -8,9 +8,11 @@
 
     <bean class="org.springframework.context.support.PropertySourcesPlaceholderConfigurer">
         <property name="properties"><props>
+            <prop key="server.port">${PORT:8080}</prop>
             <prop key="citewise.storage.upload-dir">${UPLOAD_DIR:./uploads}</prop>
             <prop key="citewise.ai.gemini-api-key">${GEMINI_API_KEY:}</prop>
-            <prop key="citewise.ai.gemini-model">${GEMINI_MODEL:gemini-2.5-flash}</prop>
+            <prop key="citewise.ai.gemini-model">${GEMINI_MODEL:gemini-3-flash-preview}</prop>
+            <prop key="citewise.cors.allowed-origins">${CORS_ALLOWED_ORIGINS:*}</prop>
         </props></property>
     </bean>
 

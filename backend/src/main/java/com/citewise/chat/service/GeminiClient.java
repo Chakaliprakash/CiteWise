@@ -27,11 +27,11 @@ public class GeminiClient {
 
     public GeminiClient(ObjectMapper objectMapper,
             @Value("${citewise.ai.gemini-api-key:}") String apiKey,
-            @Value("${citewise.ai.gemini-model:gemini-2.5-flash}") String model) {
+            @Value("${citewise.ai.gemini-model:gemini-3-flash-preview}") String model) {
         this.restClient = RestClient.builder().baseUrl(API_BASE_URL).build();
         this.objectMapper = objectMapper;
         this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.model = model == null || model.isBlank() ? "gemini-2.5-flash" : model.trim();
+        this.model = model == null || model.isBlank() ? "gemini-3-flash-preview" : model.trim();
     }
 
     public String generateAnswer(String prompt) {

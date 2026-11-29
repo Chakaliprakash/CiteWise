@@ -5,7 +5,8 @@ import {
   CheckCircle2, AlertCircle, ExternalLink, RefreshCw, X
 } from "lucide-react";
 
-const API = "/api";
+const rawApiUrl = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
+const API = rawApiUrl ? (rawApiUrl.endsWith("/api") ? rawApiUrl : `${rawApiUrl}/api`) : "/api";
 const formatSize = (bytes = 0) => bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 const prettyStatus = (status) => (status || "UNKNOWN").toLowerCase().replace(/^./, c => c.toUpperCase());
 

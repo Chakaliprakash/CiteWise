@@ -76,7 +76,9 @@ Open `http://localhost:8080/api/health`. The frontend also checks the API connec
 | `DB_PASSWORD` | Database password; empty by default for local H2 |
 | `UPLOAD_DIR` | Uploaded document storage directory |
 | `GEMINI_API_KEY` | Your private Gemini Developer API key; required for generated chat answers |
-| `GEMINI_MODEL` | Gemini model name; defaults to `gemini-2.5-flash` |
+| `GEMINI_MODEL` | Gemini model name; defaults to `gemini-3-flash-preview` |
+| `PORT` | HTTP server port; defaults to `8080` |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated allowed origins for `/api/**`; defaults to `*` |
 
 The backend loads `.env` from the repository root or backend directory. Existing OS environment variables take precedence. JDBC selects the correct driver from the configured JDBC URL, so no separate driver setting is needed. To use MySQL instead of H2, set `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` in `.env`. Keep `.env` private: it is ignored by Git. Never put API keys, passwords, or other credentials in source files, commits, screenshots, or logs. Each contributor should create their own `.env`. For hosted deployments, configure secrets as environment variables in the hosting provider.
 
@@ -126,6 +128,21 @@ The Gemini key is sent server-to-server in the `x-goog-api-key` request header; 
 }
 ```
 The `[S1]` marker maps to `sourceId` in `citations`. If retrieval finds no matching evidence, the endpoint returns an insufficient-evidence answer and an empty citations list without calling Gemini.
+
+## Deployment
+
+### Option 1: Single Docker container (recommended)
+The root [Dockerfile](Dockerfile) builds the React frontend and bundles it into the Spring Boot JAR so the entire app runs on a single port (`$PORT`, default `8080`):
+```powershell
+docker compose up --build
+```
+Open `http://localhost:8080`. To also run a local MySQL container, use `docker compose --profile mysql up --build` and configure `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` in `.env`.
+
+For cloud PaaS hosts (such as Render using [render.yaml](render.yaml), Railway, or Fly.io), deploy directly from the `Dockerfile` and set `GEMINI_API_KEY` in the platform's environment variables.
+
+### Option 2: Split frontend and backend
+- **Backend:** Deploy `backend/` (Java 21 + Maven), setting `GEMINI_API_KEY`, `PORT`, and `CORS_ALLOWED_ORIGINS` (your frontend origin).
+- **Frontend:** Deploy `frontend/` (`npm run build` -> `dist/`), setting `VITE_API_URL` to your backend URL.
 
 ## Team ownership
 - **Prakash — Backend & integration:** Spring Boot APIs, document pipeline, persistence, AI orchestration, integration.

@@ -1,0 +1,16 @@
+.git
+.github
+.vscode
+.idea
+.env
+.env.*
+!.env.example
+**/node_modules
+**/dist
+**/target
+backend/data
+backend/uploads
+*.mv.db
+*.trace.db
+*.log
+*.pdf

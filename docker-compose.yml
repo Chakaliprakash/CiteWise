@@ -1,7 +1,29 @@
 services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: citewise-app
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      PORT: 8080
+      DB_URL: ${DB_URL:-jdbc:h2:file:/app/data/citewise}
+      DB_USERNAME: ${DB_USERNAME:-sa}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      UPLOAD_DIR: /app/uploads
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3-flash-preview}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+    volumes:
+      - citewise_data:/app/data
+      - citewise_uploads:/app/uploads
+
   mysql:
     image: mysql:8.4
     container_name: citewise-mysql
+    profiles: ["mysql"]
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: citewise
@@ -17,4 +39,6 @@ services:
       retries: 20
 
 volumes:
+  citewise_data:
+  citewise_uploads:
   citewise_mysql_data:
