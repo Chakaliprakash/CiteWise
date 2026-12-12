@@ -1,6 +1,16 @@
-# CiteWise — Source-Cited Document Q&A Assistant
+<div align="center">
 
-CiteWise is a Retrieval-Augmented Generation (RAG) copilot that answers questions from uploaded documents and returns source document/page/chunk citations.
+# CiteWise
+
+<p><em>A source-cited document Q&A assistant using PDF and text extraction, BM25 retrieval, and Gemini-powered grounded answers.</em></p>
+
+[Repository](https://github.com/Chakaliprakash/CiteWise) · [Issues](https://github.com/Chakaliprakash/CiteWise/issues) · [Developer portfolio](https://prakash-chakali-portfolio.vercel.app/)
+
+<sub>Prakash Chakali · Project documentation</sub>
+
+</div>
+
+---
 
 ## Current implementation
 - Java 21 + Spring Boot 3 backend.
@@ -155,3 +165,4 @@ For cloud PaaS hosts (such as Render using [render.yaml](render.yaml), Railway, 
 - `feature/dsa-engine`
 
 Integrate reviewed work into `main` only after builds and tests pass.
+
