@@ -1,5 +1,9 @@
 <div align="center">
 
+<img src="https://capsule-render.vercel.app/api?type=rect&height=170&color=0:111827,55:164e63,100:0f766e&text=CiteWise&fontColor=ffffff&fontSize=38&fontAlignY=42&desc=Project%20Overview%20%7C%20Prakash%20Chakali&descAlignY=67&descSize=14" width="100%" alt="CiteWise banner"/>
+
+[![Stars](https://img.shields.io/github/stars/Chakaliprakash/CiteWise?style=flat-square)](https://github.com/Chakaliprakash/CiteWise/stargazers) [![Forks](https://img.shields.io/github/forks/Chakaliprakash/CiteWise?style=flat-square)](https://github.com/Chakaliprakash/CiteWise/forks) [![Last Commit](https://img.shields.io/github/last-commit/Chakaliprakash/CiteWise?style=flat-square)](https://github.com/Chakaliprakash/CiteWise/commits)
+
 # CiteWise
 
 <p><em>A source-cited document Q&A assistant using PDF and text extraction, BM25 retrieval, and Gemini-powered grounded answers.</em></p>
