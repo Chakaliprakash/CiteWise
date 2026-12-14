@@ -10,6 +10,7 @@ import Sidebar from "./components/Sidebar.jsx";
 import TopBar from "./components/TopBar.jsx";
 import ToastStack from "./components/ToastStack.jsx";
 import CommandPaletteModal from "./components/CommandPaletteModal.jsx";
+import { DEFAULT_PALETTE_ID, SANZO_WADA_PALETTES } from "./styles/palettes.js";
 
 const AskDocumentsPage = lazy(() => import("./pages/AskDocumentsPage.jsx"));
 const MyLibraryPage = lazy(() => import("./pages/MyLibraryPage.jsx"));
@@ -61,6 +62,10 @@ export default function App() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [favoriteIds, setFavoriteIds] = useState(() => readStorage("cw_favorites", []));
   const [retrievalLimit, setRetrievalLimit] = useState(() => readStorage("cw_limit", 5));
+  const [paletteId, setPaletteId] = useState(() => {
+    const saved = readStorage("cw_palette", DEFAULT_PALETTE_ID);
+    return SANZO_WADA_PALETTES.some((p) => p.id === saved) ? saved : DEFAULT_PALETTE_ID;
+  });
   const [researchResults, setResearchResults] = useState([]);
   const [pendingPrompt, setPendingPrompt] = useState(null);
   const [uploadQueue, setUploadQueue] = useState([]);
@@ -176,6 +181,23 @@ export default function App() {
     setRetrievalLimit(limit);
     try {
       localStorage.setItem("cw_limit", JSON.stringify(limit));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    if (paletteId === DEFAULT_PALETTE_ID) {
+      delete document.documentElement.dataset.palette;
+    } else {
+      document.documentElement.dataset.palette = paletteId;
+    }
+  }, [paletteId]);
+
+  const handleChangePalette = useCallback((nextId) => {
+    setPaletteId(nextId);
+    try {
+      localStorage.setItem("cw_palette", JSON.stringify(nextId));
     } catch {
       // ignore
     }
@@ -321,6 +343,7 @@ export default function App() {
         favoriteCount={favoriteIds.length}
         apiOnline={apiOnline}
         onQuickUpload={handleTriggerQuickUpload}
+        paletteId={paletteId}
       />
 
       <div className="main-area">
@@ -332,6 +355,8 @@ export default function App() {
           onRefresh={() => syncWorkspace()}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onOpenCommandPalette={() => setCommandOpen(true)}
+          paletteId={paletteId}
+          onChangePalette={handleChangePalette}
         />
 
         <main className="page-content">
@@ -392,6 +417,8 @@ export default function App() {
                 <SettingsPage
                   retrievalLimit={retrievalLimit}
                   onChangeRetrievalLimit={handleChangeRetrievalLimit}
+                  paletteId={paletteId}
+                  onChangePalette={handleChangePalette}
                   apiOnline={apiOnline}
                   syncing={syncing}
                   onRefresh={() => syncWorkspace()}
