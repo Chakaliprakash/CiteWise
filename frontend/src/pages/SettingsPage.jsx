@@ -1,8 +1,11 @@
-import { RefreshCw, ShieldCheck } from "lucide-react";
+import { Check, Palette, RefreshCw, ShieldCheck } from "lucide-react";
+import { SANZO_WADA_PALETTES } from "../styles/palettes.js";
 
 export default function SettingsPage({
   retrievalLimit,
   onChangeRetrievalLimit,
+  paletteId,
+  onChangePalette,
   apiOnline,
   syncing,
   onRefresh,
@@ -95,6 +98,59 @@ export default function SettingsPage({
           </div>
         </section>
       </div>
+
+      <section className="card" style={{ padding: 20, marginTop: 16 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+          <Palette size={16} style={{ color: "var(--accent-primary)" }} />
+          <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600, color: "var(--text-ink)" }}>
+            Editorial Color Combination
+          </h2>
+        </div>
+        <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--cw-slate)" }}>
+          Curated 4-color palettes inspired by Sanzo Wada&apos;s{" "}
+          <em>A Dictionary of Color Combinations</em>, following a 60% paper canvas, 30% structural surface, and 10% pigment accent balance.
+        </p>
+
+        <div className="palette-grid" role="radiogroup" aria-label="Sanzo Wada color combinations">
+          {SANZO_WADA_PALETTES.map((palette) => {
+            const isActive = palette.id === paletteId;
+            return (
+              <button
+                key={palette.id}
+                type="button"
+                role="radio"
+                aria-checked={isActive}
+                className={`palette-card ${isActive ? "active" : ""}`}
+                onClick={() => onChangePalette(palette.id)}
+              >
+                <div className="palette-card-header">
+                  <span className="palette-combo-id">{palette.combination}</span>
+                  {isActive && (
+                    <span className="badge badge-success" style={{ padding: "2px 7px", fontSize: 11 }}>
+                      <Check size={12} />
+                      Active
+                    </span>
+                  )}
+                </div>
+                <h3 className="palette-card-title">{palette.name}</h3>
+                <p className="palette-card-desc">{palette.subtitle}</p>
+                <div className="palette-swatches">
+                  {palette.swatches.map((swatch) => (
+                    <div key={swatch.label} className="palette-swatch">
+                      <span
+                        className="palette-swatch-chip"
+                        style={{ backgroundColor: swatch.hex }}
+                        title={`${swatch.label} (${swatch.hex})`}
+                      />
+                      <span className="palette-swatch-label">{swatch.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }

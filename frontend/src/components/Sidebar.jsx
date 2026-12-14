@@ -10,6 +10,7 @@ import {
   UploadCloud,
   X
 } from "lucide-react";
+import { SANZO_WADA_PALETTES } from "../styles/palettes.js";
 
 const NAV_ITEMS = [
   { id: "ask", label: "Ask Documents", icon: MessageSquareText },
@@ -29,8 +30,11 @@ export default function Sidebar({
   documentCount,
   favoriteCount,
   apiOnline,
-  onQuickUpload
+  onQuickUpload,
+  paletteId
 }) {
+  const activePalette =
+    SANZO_WADA_PALETTES.find((p) => p.id === paletteId) || SANZO_WADA_PALETTES[0];
   return (
     <>
       <div
@@ -134,13 +138,27 @@ export default function Sidebar({
 
         <div className="sidebar-footer">
           {!collapsed && (
+            <div className="sidebar-specimen" title={`${activePalette.combination}: ${activePalette.name}`}>
+              <div className="sidebar-specimen-bars" aria-hidden="true">
+                {activePalette.swatches.map((s) => (
+                  <span key={s.label} style={{ backgroundColor: s.hex }} />
+                ))}
+              </div>
+              <div className="sidebar-specimen-meta">
+                <span>{activePalette.combination}</span>
+                <span>{activePalette.name}</span>
+              </div>
+            </div>
+          )}
+
+          {!collapsed && (
             <div className="sidebar-status-box">
               <i className={`status-dot ${apiOnline ? "online" : "offline"}`} />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 600, fontSize: 11.5, color: "#F8FAFC" }}>
+                <div style={{ fontWeight: 600, fontSize: 11.5, color: "var(--sidebar-text-bright)" }}>
                   {apiOnline ? "Engine Ready" : "Engine Offline"}
                 </div>
-                <div style={{ fontSize: 10.5, color: "#8896AB" }}>
+                <div style={{ fontSize: 10.5, color: "var(--sidebar-muted)" }}>
                   {documentCount} indexed file{documentCount === 1 ? "" : "s"}
                 </div>
               </div>

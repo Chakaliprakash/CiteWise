@@ -1,4 +1,5 @@
 import { ChevronRight, Menu, RefreshCw, Search } from "lucide-react";
+import { SANZO_WADA_PALETTES } from "../styles/palettes.js";
 
 export default function TopBar({
   breadcrumbs,
@@ -7,8 +8,16 @@ export default function TopBar({
   syncing,
   onRefresh,
   onOpenMobileMenu,
-  onOpenCommandPalette
+  onOpenCommandPalette,
+  paletteId,
+  onChangePalette
 }) {
+  const currentIndex = Math.max(
+    0,
+    SANZO_WADA_PALETTES.findIndex((p) => p.id === paletteId)
+  );
+  const currentPalette = SANZO_WADA_PALETTES[currentIndex] || SANZO_WADA_PALETTES[0];
+  const nextPalette = SANZO_WADA_PALETTES[(currentIndex + 1) % SANZO_WADA_PALETTES.length];
   return (
     <header className="topbar">
       <div className="topbar-left">
@@ -26,7 +35,7 @@ export default function TopBar({
             const isLast = index === breadcrumbs.length - 1;
             return (
               <span key={crumb.label} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                {index > 0 && <ChevronRight size={14} style={{ color: "#98A2B3" }} />}
+                {index > 0 && <ChevronRight size={14} style={{ color: "var(--cw-slate)" }} />}
                 {isLast || !crumb.route ? (
                   <span className="crumb-current">{crumb.label}</span>
                 ) : (
@@ -51,6 +60,21 @@ export default function TopBar({
           <Search size={14} />
           <span>Quick jump</span>
           <kbd className="kbd">Ctrl K</kbd>
+        </button>
+
+        <button
+          type="button"
+          className="palette-cycle-btn"
+          onClick={() => onChangePalette(nextPalette.id)}
+          aria-label={`Active palette: ${currentPalette.combination} ${currentPalette.name}. Click to switch to ${nextPalette.name}`}
+          title={`${currentPalette.combination}: ${currentPalette.name} — Click to cycle`}
+        >
+          <span className="palette-dots" aria-hidden="true">
+            {currentPalette.swatches.map((s) => (
+              <span key={s.label} className="palette-dot" style={{ backgroundColor: s.hex }} />
+            ))}
+          </span>
+          <span className="palette-cycle-label">{currentPalette.combination.replace("Combination ", "")}</span>
         </button>
 
         <div
