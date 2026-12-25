@@ -10,7 +10,6 @@ import {
   UploadCloud,
   X
 } from "lucide-react";
-import { SANZO_WADA_PALETTES } from "../styles/palettes.js";
 
 const NAV_ITEMS = [
   { id: "ask", label: "Ask Documents", icon: MessageSquareText },
@@ -30,11 +29,8 @@ export default function Sidebar({
   documentCount,
   favoriteCount,
   apiOnline,
-  onQuickUpload,
-  paletteId
+  onQuickUpload
 }) {
-  const activePalette =
-    SANZO_WADA_PALETTES.find((p) => p.id === paletteId) || SANZO_WADA_PALETTES[0];
   return (
     <>
       <div
@@ -54,18 +50,18 @@ export default function Sidebar({
               e.preventDefault();
               onNavigate("ask");
             }}
-            title="CiteWise"
+            title="CiteWise Studio"
           >
             <span className="brand-mark">
-              <BookOpen size={17} />
+              <BookOpen size={17} strokeWidth={2.2} />
             </span>
             {!collapsed && (
               <span className="brand-text">
                 <span className="brand-title-row">
                   <strong>CiteWise</strong>
-                  <span className="brand-tier">PRO</span>
+                  <span className="brand-tier">Studio</span>
                 </span>
-                <span className="brand-sub">Document Intelligence</span>
+                <span className="brand-sub">Grounded Research</span>
               </span>
             )}
           </a>
@@ -138,27 +134,13 @@ export default function Sidebar({
 
         <div className="sidebar-footer">
           {!collapsed && (
-            <div className="sidebar-specimen" title={`${activePalette.combination}: ${activePalette.name}`}>
-              <div className="sidebar-specimen-bars" aria-hidden="true">
-                {activePalette.swatches.map((s) => (
-                  <span key={s.label} style={{ backgroundColor: s.hex }} />
-                ))}
-              </div>
-              <div className="sidebar-specimen-meta">
-                <span>{activePalette.combination}</span>
-                <span>{activePalette.name}</span>
-              </div>
-            </div>
-          )}
-
-          {!collapsed && (
             <div className="sidebar-status-box">
               <i className={`status-dot ${apiOnline ? "online" : "offline"}`} />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 600, fontSize: 11.5, color: "var(--sidebar-text-bright)" }}>
-                  {apiOnline ? "Engine Ready" : "Engine Offline"}
+                <div style={{ fontWeight: 600, fontSize: 11.5, color: "var(--rail-text-bright)" }}>
+                  {apiOnline ? "Engine Connected" : "Engine Offline"}
                 </div>
-                <div style={{ fontSize: 10.5, color: "var(--sidebar-muted)" }}>
+                <div style={{ fontSize: 10.5, color: "var(--rail-muted)" }}>
                   {documentCount} indexed file{documentCount === 1 ? "" : "s"}
                 </div>
               </div>

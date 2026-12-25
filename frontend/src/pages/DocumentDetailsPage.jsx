@@ -101,6 +101,8 @@ export default function DocumentDetailsPage({
     }
   }
 
+  const ext = getFileExtension(doc.filename);
+
   return (
     <div>
       <div className="page-header">
@@ -109,16 +111,18 @@ export default function DocumentDetailsPage({
             type="button"
             className="btn btn-secondary btn-sm"
             onClick={onBack}
-            style={{ marginBottom: 10 }}
+            style={{ marginBottom: 12 }}
           >
             <ArrowLeft size={14} />
             Back to Library
           </button>
           <h1 style={{ wordBreak: "break-word" }}>{doc.filename}</h1>
-          <p>
-            {getFileExtension(doc.filename)} · {formatBytes(doc.fileSize)} ·{" "}
-            {doc.pageCount ?? "—"} page(s) · {doc.chunkCount ?? 0} indexed chunks
-          </p>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+            <span className={`badge ${ext === "PDF" ? "badge-pdf" : "badge-txt"}`}>{ext}</span>
+            <span className="badge badge-gold">{formatBytes(doc.fileSize)}</span>
+            <span className="badge">{doc.pageCount ?? "—"} page(s)</span>
+            <span className="badge">{doc.chunkCount ?? 0} indexed chunks</span>
+          </div>
         </div>
 
         <div className="page-meta-bar">
@@ -129,7 +133,7 @@ export default function DocumentDetailsPage({
           >
             <Star
               size={14}
-              style={isFavorite ? { color: "var(--cw-gold)", fill: "var(--cw-gold)" } : undefined}
+              style={isFavorite ? { color: "var(--accent-primary)", fill: "var(--accent-primary)" } : undefined}
             />
             {isFavorite ? "Favorited" : "Favorite"}
           </button>
@@ -146,50 +150,45 @@ export default function DocumentDetailsPage({
 
       <div className="details-layout">
         {/* Extracted Passage Explorer */}
-        <section className="card" style={{ padding: 22 }}>
+        <section className="card" style={{ padding: 24 }}>
           <div style={{ marginBottom: 14 }}>
-            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "var(--cw-navy)" }}>
-              Document Passages
-            </h2>
-            <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "var(--cw-slate)" }}>
-              Search inside this document to inspect relevant sections.
+            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Document Passages</h2>
+            <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--text-muted)" }}>
+              Search inside this file to inspect relevant indexed excerpts.
             </p>
           </div>
 
-          <div className="composer-surface" style={{ marginBottom: 16 }}>
-            <form className="composer-form" onSubmit={handleSearchPassages}>
-              <Search size={16} style={{ color: "var(--cw-slate)" }} />
-              <label htmlFor="doc-passage-search" className="sr-only">
-                Search passages inside this document
-              </label>
-              <input
-                id="doc-passage-search"
-                className="composer-input"
-                value={passageQuery}
-                onChange={(e) => setPassageQuery(e.target.value)}
-                placeholder="Search keywords or phrases in this document..."
-              />
-              <button type="submit" className="btn btn-primary btn-sm" disabled={searching || !passageQuery.trim()}>
-                {searching ? <LoaderCircle size={14} className="spin" /> : "Search"}
-              </button>
-            </form>
-          </div>
+          <form className="inline-search-bar" onSubmit={handleSearchPassages}>
+            <Search size={16} style={{ color: "var(--text-muted)" }} />
+            <label htmlFor="doc-passage-search" className="sr-only">
+              Search passages inside this document
+            </label>
+            <input
+              id="doc-passage-search"
+              className="inline-search-input"
+              value={passageQuery}
+              onChange={(e) => setPassageQuery(e.target.value)}
+              placeholder="Search keywords or phrases in this document..."
+            />
+            <button type="submit" className="btn btn-primary btn-sm" disabled={searching || !passageQuery.trim()}>
+              {searching ? <LoaderCircle size={14} className="spin" /> : "Search"}
+            </button>
+          </form>
 
           {!hasSearched && !searching && (
-            <div className="empty-box" style={{ padding: "28px 12px" }}>
+            <div className="empty-box" style={{ padding: "32px 12px" }}>
               <div className="empty-icon">
                 <Search size={18} />
               </div>
               <h3>Explore document content</h3>
               <p>
-                Enter a keyword above to view matching passages from{" "}
-                <strong>{doc.filename}</strong>.
+                Enter a keyword above to view matching passages from <strong>{doc.filename}</strong>.
               </p>
             </div>
           )}
 
           {hasSearched && !searching && passages.length === 0 && (
-            <div className="empty-box" style={{ padding: "28px 12px" }}>
+            <div className="empty-box" style={{ padding: "32px 12px" }}>
               <h3>No matching passages</h3>
               <p>Try different keywords from the document.</p>
             </div>
@@ -200,7 +199,7 @@ export default function DocumentDetailsPage({
               {passages.map((item) => (
                 <div key={item.chunkId} className="source-passage-card">
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                    <span style={{ fontSize: 12, fontWeight: 600, color: "var(--cw-navy)" }}>
+                    <span className="badge badge-gold">
                       {item.pageNumber != null ? `Page ${item.pageNumber}` : "Extracted passage"}
                     </span>
                   </div>
@@ -213,40 +212,36 @@ export default function DocumentDetailsPage({
 
         {/* Metadata & Quick Ask Sidebar */}
         <aside style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <div className="card" style={{ padding: 18 }}>
-            <h2 style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600, color: "var(--cw-navy)" }}>
-              Document Metadata
-            </h2>
-            <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "110px 1fr", rowGap: 10, fontSize: 13 }}>
-              <dt style={{ color: "var(--cw-slate)" }}>Status</dt>
+          <div className="card" style={{ padding: 20 }}>
+            <h2 style={{ margin: "0 0 14px", fontSize: 17, fontWeight: 600 }}>Document Metadata</h2>
+            <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "110px 1fr", rowGap: 11, fontSize: 13 }}>
+              <dt style={{ color: "var(--text-muted)" }}>Status</dt>
               <dd style={{ margin: 0, fontWeight: 600 }}>{formatStatusLabel(doc.status)}</dd>
 
-              <dt style={{ color: "var(--cw-slate)" }}>Content Type</dt>
-              <dd style={{ margin: 0 }}>{doc.contentType || "—"}</dd>
+              <dt style={{ color: "var(--text-muted)" }}>Content Type</dt>
+              <dd style={{ margin: 0, fontFamily: "var(--font-mono)", fontSize: 12 }}>{doc.contentType || "—"}</dd>
 
-              <dt style={{ color: "var(--cw-slate)" }}>File Size</dt>
-              <dd style={{ margin: 0 }}>{formatBytes(doc.fileSize)}</dd>
+              <dt style={{ color: "var(--text-muted)" }}>File Size</dt>
+              <dd className="tabular" style={{ margin: 0 }}>{formatBytes(doc.fileSize)}</dd>
 
-              <dt style={{ color: "var(--cw-slate)" }}>Pages</dt>
-              <dd style={{ margin: 0 }}>{doc.pageCount ?? "—"}</dd>
+              <dt style={{ color: "var(--text-muted)" }}>Pages</dt>
+              <dd className="tabular" style={{ margin: 0 }}>{doc.pageCount ?? "—"}</dd>
 
-              <dt style={{ color: "var(--cw-slate)" }}>Chunks</dt>
-              <dd style={{ margin: 0 }}>{doc.chunkCount ?? 0}</dd>
+              <dt style={{ color: "var(--text-muted)" }}>Chunks</dt>
+              <dd className="tabular" style={{ margin: 0 }}>{doc.chunkCount ?? 0}</dd>
 
-              <dt style={{ color: "var(--cw-slate)" }}>Uploaded</dt>
-              <dd style={{ margin: 0 }}>{formatDate(doc.createdAt)}</dd>
+              <dt style={{ color: "var(--text-muted)" }}>Uploaded</dt>
+              <dd className="tabular" style={{ margin: 0 }}>{formatDate(doc.createdAt)}</dd>
             </dl>
           </div>
 
-          <div className="card" style={{ padding: 18 }}>
+          <div className="card" style={{ padding: 20 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-              <MessageSquareText size={16} style={{ color: "var(--cw-gold-dark)" }} />
-              <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: "var(--cw-navy)" }}>
-                Ask about this document
-              </h2>
+              <MessageSquareText size={16} style={{ color: "var(--accent-text)" }} />
+              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>Ask this document</h2>
             </div>
-            <p style={{ margin: "0 0 12px", fontSize: 12, color: "var(--cw-slate)" }}>
-              Opens Ask Documents scoped exclusively to {doc.filename}.
+            <p style={{ margin: "0 0 12px", fontSize: 12.5, color: "var(--text-muted)" }}>
+              Opens Research Studio scoped exclusively to {doc.filename}.
             </p>
             <form onSubmit={handleQuickAsk} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <label htmlFor="quick-doc-ask" className="sr-only">

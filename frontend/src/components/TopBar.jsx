@@ -1,5 +1,4 @@
-import { ChevronRight, Menu, RefreshCw, Search } from "lucide-react";
-import { SANZO_WADA_PALETTES } from "../styles/palettes.js";
+import { ChevronRight, Menu, Moon, RefreshCw, Search, Sun } from "lucide-react";
 
 export default function TopBar({
   breadcrumbs,
@@ -9,15 +8,9 @@ export default function TopBar({
   onRefresh,
   onOpenMobileMenu,
   onOpenCommandPalette,
-  paletteId,
-  onChangePalette
+  theme,
+  onToggleTheme
 }) {
-  const currentIndex = Math.max(
-    0,
-    SANZO_WADA_PALETTES.findIndex((p) => p.id === paletteId)
-  );
-  const currentPalette = SANZO_WADA_PALETTES[currentIndex] || SANZO_WADA_PALETTES[0];
-  const nextPalette = SANZO_WADA_PALETTES[(currentIndex + 1) % SANZO_WADA_PALETTES.length];
   return (
     <header className="topbar">
       <div className="topbar-left">
@@ -35,7 +28,7 @@ export default function TopBar({
             const isLast = index === breadcrumbs.length - 1;
             return (
               <span key={crumb.label} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                {index > 0 && <ChevronRight size={14} style={{ color: "var(--cw-slate)" }} />}
+                {index > 0 && <ChevronRight size={14} style={{ color: "var(--text-muted)" }} />}
                 {isLast || !crumb.route ? (
                   <span className="crumb-current">{crumb.label}</span>
                 ) : (
@@ -64,17 +57,12 @@ export default function TopBar({
 
         <button
           type="button"
-          className="palette-cycle-btn"
-          onClick={() => onChangePalette(nextPalette.id)}
-          aria-label={`Active palette: ${currentPalette.combination} ${currentPalette.name}. Click to switch to ${nextPalette.name}`}
-          title={`${currentPalette.combination}: ${currentPalette.name} — Click to cycle`}
+          className="theme-toggle-btn"
+          onClick={onToggleTheme}
+          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          title={theme === "dark" ? "Switch to Warm Ivory light mode" : "Switch to Deep Pine dark mode"}
         >
-          <span className="palette-dots" aria-hidden="true">
-            {currentPalette.swatches.map((s) => (
-              <span key={s.label} className="palette-dot" style={{ backgroundColor: s.hex }} />
-            ))}
-          </span>
-          <span className="palette-cycle-label">{currentPalette.combination.replace("Combination ", "")}</span>
+          {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
         </button>
 
         <div
@@ -84,7 +72,7 @@ export default function TopBar({
           title={apiOnline ? "Spring Boot API connected" : "Backend unreachable on port 8080"}
         >
           <i className={`status-dot ${apiOnline ? "online" : "offline"}`} />
-          <span>{apiOnline ? "API Connected" : "API Offline"}</span>
+          <span>{apiOnline ? "API Ready" : "Offline"}</span>
         </div>
 
         <button
