@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
-  BookOpen,
   CalendarClock,
   Check,
   Copy,
@@ -11,6 +10,7 @@ import {
   GitCompare,
   Layers,
   LoaderCircle,
+  Search,
   Send,
   ShieldCheck,
   Sparkles,
@@ -47,6 +47,7 @@ export default function AskDocumentsPage({
   documents,
   selectedIds,
   onToggleSelect,
+  onSelectAllReady,
   onClearSelection,
   apiOnline,
   retrievalLimit,
@@ -55,11 +56,11 @@ export default function AskDocumentsPage({
   pendingPrompt,
   onConsumePendingPrompt,
   onOpenDocument,
-  onNavigate,
   onQuickUpload,
   notify
 }) {
   const [question, setQuestion] = useState("");
+  const [scopeQuery, setScopeQuery] = useState("");
   const [asking, setAsking] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [drawerState, setDrawerState] = useState(null);
@@ -76,6 +77,12 @@ export default function AskDocumentsPage({
     () => documents.reduce((acc, doc) => acc + (doc.chunkCount || 0), 0),
     [documents]
   );
+
+  const filteredScopeDocs = useMemo(() => {
+    const q = scopeQuery.trim().toLowerCase();
+    if (!q) return documents;
+    return documents.filter((doc) => doc.filename.toLowerCase().includes(q));
+  }, [documents, scopeQuery]);
 
   useEffect(() => {
     if (!drawerState) return;
@@ -173,116 +180,120 @@ export default function AskDocumentsPage({
     <div>
       <div className="page-header">
         <div className="page-title-group">
-          <h1>Ask Documents</h1>
-          <p>
-            Research across your indexed documents with verifiable source attribution.
-          </p>
-        </div>
-
-        <div className="page-meta-bar">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onQuickUpload}>
-            <UploadCloud size={14} />
-            Upload files
-          </button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => onNavigate("library")}>
-            <BookOpen size={14} />
-            Open Library
-          </button>
+          <h1>Ask Your Knowledge Base!</h1>
+          <p>Source-grounded answers with clickable passage citations.</p>
         </div>
       </div>
 
-      {/* Live Workspace Metrics Strip */}
+      {/* Compact KPI Strip */}
       <div className="metrics-strip">
         <div className="metric-tile">
           <div>
-            <div className="metric-label">Documents</div>
+            <div className="metric-label">Docs</div>
             <div className="metric-value">{documents.length}</div>
           </div>
           <div className="metric-icon">
-            <FileText size={16} />
+            <FileText size={14} />
           </div>
         </div>
-
         <div className="metric-tile">
           <div>
-            <div className="metric-label">Ready for Q&A</div>
+            <div className="metric-label">Ready</div>
             <div className="metric-value">{readyDocs.length}</div>
           </div>
           <div className="metric-icon">
-            <ShieldCheck size={16} />
+            <ShieldCheck size={14} />
           </div>
         </div>
-
         <div className="metric-tile">
           <div>
-            <div className="metric-label">Indexed Passages</div>
+            <div className="metric-label">Chunks</div>
             <div className="metric-value">{totalPassages}</div>
           </div>
           <div className="metric-icon">
-            <Layers size={16} />
+            <Layers size={14} />
           </div>
         </div>
-
         <div className="metric-tile">
           <div>
-            <div className="metric-label">Active Scope</div>
-            <div className="metric-value" style={{ fontSize: 16 }}>
-              {selectedIds.length > 0 ? `${selectedIds.length} selected` : "All ready"}
+            <div className="metric-label">Scope</div>
+            <div className="metric-value" style={{ fontSize: 15 }}>
+              {selectedIds.length > 0 ? `${selectedIds.length} picked` : "All"}
             </div>
           </div>
           <div className="metric-icon">
-            <Database size={16} />
+            <Database size={14} />
           </div>
         </div>
       </div>
 
-      {/* Two-Column Studio: Research Canvas + Context Scope Inspector */}
-      <div className="studio-grid">
-        <div className="studio-main">
-          <div className="composer-card">
-            <label htmlFor="ask-query-input" className="sr-only">
-              Ask a question across your knowledge base
-            </label>
-            <textarea
-              id="ask-query-input"
-              ref={textareaRef}
-              className="composer-textarea"
-              rows={2}
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Ask a question across your knowledge base..."
-              disabled={asking}
-            />
-
-            <div className="composer-footer">
-              <span style={{ fontSize: 12, color: "var(--cw-slate)" }}>
-                Press <kbd className="kbd">Enter</kbd> to ask · <kbd className="kbd">Shift + Enter</kbd> for new line
-              </span>
-
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                {asking ? (
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={handleCancelRequest}>
-                    <X size={14} />
-                    Cancel
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    disabled={!question.trim() || !apiOnline}
-                    onClick={() => submitQuestion()}
-                  >
-                    <Send size={14} />
-                    Ask CiteWise
-                  </button>
-                )}
-              </div>
-            </div>
+      {/* Composer */}
+      <div className="studio-main">
+        <div className="composer-card">
+          <div className="composer-scope-row">
+            <span className="badge badge-gold">
+              {selectedIds.length > 0
+                ? `${selectedIds.length} selected`
+                : `All ${readyDocs.length} ready`}
+            </span>
+            <span className="badge">Top {retrievalLimit}</span>
+            {selectedIds.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                style={{ height: 22, padding: "0 8px", fontSize: 11 }}
+                onClick={onClearSelection}
+              >
+                Reset
+              </button>
+            )}
           </div>
 
-          {/* Starter Prompt Cards when idle */}
-          {results.length === 0 && !asking && (
+          <label htmlFor="ask-query-input" className="sr-only">
+            Ask a question across your knowledge base
+          </label>
+          <textarea
+            id="ask-query-input"
+            ref={textareaRef}
+            className="composer-textarea"
+            rows={2}
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Enter your question here..."
+            disabled={asking}
+          />
+
+          <div className="composer-footer">
+            <span className="composer-hint">
+              <kbd className="kbd">Enter</kbd> to ask · <kbd className="kbd">Shift+Enter</kbd> newline
+            </span>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              {asking ? (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={handleCancelRequest}>
+                  <X size={13} />
+                  Cancel
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={!question.trim() || !apiOnline}
+                  onClick={() => submitQuestion()}
+                >
+                  <Send size={13} />
+                  Ask CiteWise
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Reference-style OR divider & quick starters */}
+        {results.length === 0 && !asking && (
+          <>
+            <div className="or-divider">or try a prompt</div>
             <div className="prompt-cards-grid" aria-label="Suggested research prompts">
               {STARTER_PROMPTS.map((item) => {
                 const Icon = item.icon;
@@ -297,9 +308,9 @@ export default function AskDocumentsPage({
                     }}
                   >
                     <div className="prompt-card-icon">
-                      <Icon size={15} />
+                      <Icon size={14} />
                     </div>
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <strong>{item.title}</strong>
                       <span>{item.prompt}</span>
                     </div>
@@ -307,150 +318,163 @@ export default function AskDocumentsPage({
                 );
               })}
             </div>
-          )}
+          </>
+        )}
 
-          {/* Editorial Answer Stream */}
-          {(asking || results.length > 0) && (
-            <section className="answer-stream" aria-label="Answers">
-              {asking && (
-                <div className="answer-card" role="status" aria-live="polite">
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
-                    <LoaderCircle size={16} className="spin" style={{ color: "var(--cw-gold-dark)" }} />
-                    <span style={{ fontSize: 13, fontWeight: 600, color: "var(--cw-slate)" }}>
-                      Synthesizing answer from your documents...
-                    </span>
-                  </div>
-                  <div className="skeleton" style={{ height: 14, width: "92%", marginBottom: 9 }} />
-                  <div className="skeleton" style={{ height: 14, width: "82%", marginBottom: 9 }} />
-                  <div className="skeleton" style={{ height: 14, width: "64%" }} />
+        {/* Answer Stream */}
+        {(asking || results.length > 0) && (
+          <section className="answer-stream" aria-label="Answers">
+            {asking && (
+              <div className="answer-card" role="status" aria-live="polite">
+                <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 12 }}>
+                  <LoaderCircle size={15} className="spin" style={{ color: "var(--accent-gold-text)" }} />
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink-muted)" }}>
+                    Synthesizing grounded answer...
+                  </span>
                 </div>
-              )}
+                <div className="skeleton" style={{ height: 12, width: "90%", marginBottom: 8 }} />
+                <div className="skeleton" style={{ height: 12, width: "76%", marginBottom: 8 }} />
+                <div className="skeleton" style={{ height: 12, width: "55%" }} />
+              </div>
+            )}
 
-              {results.map((entry) => {
-                const uniqueDocs = [];
-                const seenDocIds = new Set();
-                for (const c of entry.citations || []) {
-                  if (!seenDocIds.has(c.documentId)) {
-                    seenDocIds.add(c.documentId);
-                    uniqueDocs.push({ documentId: c.documentId, filename: c.filename });
-                  }
+            {results.map((entry) => {
+              const uniqueDocs = [];
+              const seenDocIds = new Set();
+              for (const c of entry.citations || []) {
+                if (!seenDocIds.has(c.documentId)) {
+                  seenDocIds.add(c.documentId);
+                  uniqueDocs.push({ documentId: c.documentId, filename: c.filename });
                 }
+              }
 
-                return (
-                  <article key={entry.id} className="answer-card">
-                    <div className="answer-question-header">
-                      <h2 className="answer-question">{entry.query}</h2>
-                    </div>
-
-                    {entry.error ? (
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--cw-error-dark)", fontSize: 14 }}>
-                        <AlertCircle size={16} />
-                        <span>{entry.error}</span>
-                      </div>
-                    ) : (
-                      <EditorialAnswer
-                        text={entry.answer}
-                        citations={entry.citations}
-                        onInspectSource={(sourceId) =>
-                          setDrawerState({ entry, highlightedSourceId: sourceId })
-                        }
-                      />
-                    )}
-
+              return (
+                <article key={entry.id} className="answer-card">
+                  <div className="answer-question-header">
+                    <h2 className="answer-question">{entry.query}</h2>
                     {!entry.error && (
-                      <div className="answer-attribution">
-                        <div className="source-pills">
-                          {uniqueDocs.length > 0 ? (
-                            uniqueDocs.map((doc) => (
-                              <button
-                                key={doc.documentId}
-                                type="button"
-                                className="source-doc-pill"
-                                onClick={() => onOpenDocument(doc.documentId)}
-                                title={`Open ${doc.filename}`}
-                              >
-                                <FileText size={12} style={{ color: "var(--cw-gold-dark)" }} />
-                                <span>{doc.filename}</span>
-                              </button>
-                            ))
-                          ) : (
-                            <span style={{ fontSize: 12, color: "var(--cw-slate)" }}>
-                              No matching source passages found
-                            </span>
-                          )}
-                        </div>
+                      <span className={`badge ${entry.grounded ? "badge-success" : "badge-warning"}`}>
+                        {entry.grounded ? "Grounded" : "Limited"}
+                      </span>
+                    )}
+                  </div>
 
-                        <div className="answer-actions">
-                          {entry.citations.length > 0 && (
+                  {entry.error ? (
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--status-error-dark)", fontSize: 13 }}>
+                      <AlertCircle size={15} />
+                      <span>{entry.error}</span>
+                    </div>
+                  ) : (
+                    <EditorialAnswer
+                      text={entry.answer}
+                      citations={entry.citations}
+                      onInspectSource={(sourceId) =>
+                        setDrawerState({ entry, highlightedSourceId: sourceId })
+                      }
+                    />
+                  )}
+
+                  {!entry.error && (
+                    <div className="answer-attribution">
+                      <div className="source-pills">
+                        {uniqueDocs.length > 0 ? (
+                          uniqueDocs.map((doc) => (
                             <button
+                              key={doc.documentId}
                               type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => setDrawerState({ entry, highlightedSourceId: null })}
+                              className="source-doc-pill"
+                              onClick={() => onOpenDocument(doc.documentId)}
                             >
-                              View sources ({entry.citations.length})
+                              <FileText size={11} style={{ color: "var(--accent-gold-text)" }} />
+                              <span>{doc.filename}</span>
                             </button>
-                          )}
+                          ))
+                        ) : (
+                          <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
+                            No matching passages
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="answer-actions">
+                        {entry.citations.length > 0 && (
                           <button
                             type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={() => handleCopyAnswer(entry)}
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => setDrawerState({ entry, highlightedSourceId: null })}
                           >
-                            {copiedId === entry.id ? <Check size={13} /> : <Copy size={13} />}
-                            {copiedId === entry.id ? "Copied" : "Copy"}
+                            Sources ({entry.citations.length})
                           </button>
-                        </div>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => handleCopyAnswer(entry)}
+                        >
+                          {copiedId === entry.id ? <Check size={12} /> : <Copy size={12} />}
+                          {copiedId === entry.id ? "Copied" : "Copy"}
+                        </button>
                       </div>
-                    )}
-                  </article>
-                );
-              })}
-            </section>
-          )}
-        </div>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </section>
+        )}
 
-        {/* Right Column: Knowledge Scope Inspector */}
-        <aside className="context-panel" aria-label="Knowledge scope">
+        {/* Inline Knowledge Scope Selector */}
+        <section className="context-panel" aria-label="Knowledge scope">
           <div className="context-panel-head">
             <h2>Knowledge Scope</h2>
-            {selectedIds.length > 0 ? (
-              <button
-                type="button"
-                onClick={onClearSelection}
-                style={{
-                  border: 0,
-                  background: "transparent",
-                  color: "var(--cw-gold-dark)",
-                  fontSize: 11.5,
-                  fontWeight: 600,
-                  cursor: "pointer"
-                }}
-              >
-                Use all ({readyDocs.length})
-              </button>
-            ) : (
-              <span className="badge badge-gold">All ready</span>
-            )}
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              {documents.length > 3 && (
+                <div className="search-input-wrap">
+                  <Search size={12} />
+                  <input
+                    className="input"
+                    style={{ width: 145, height: 28, fontSize: 11.5, paddingLeft: 28 }}
+                    placeholder="Filter..."
+                    value={scopeQuery}
+                    onChange={(e) => setScopeQuery(e.target.value)}
+                  />
+                </div>
+              )}
+              {selectedIds.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={onClearSelection}
+                  style={{ border: 0, background: "transparent", color: "var(--accent-gold-text)", fontSize: 11.5, fontWeight: 600, cursor: "pointer" }}
+                >
+                  Clear
+                </button>
+              ) : (
+                readyDocs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={onSelectAllReady}
+                    style={{ border: 0, background: "transparent", color: "var(--accent-gold-text)", fontSize: 11.5, fontWeight: 600, cursor: "pointer" }}
+                  >
+                    Select all
+                  </button>
+                )
+              )}
+            </div>
           </div>
 
-          <p style={{ margin: "10px 0 0", fontSize: 12, color: "var(--cw-slate)" }}>
-            {selectedIds.length > 0
-              ? `Queries are scoped to ${selectedIds.length} selected document(s).`
-              : "Queries search across all ready documents. Select files below to narrow scope."}
-          </p>
-
           {documents.length === 0 ? (
-            <div style={{ padding: "24px 8px", textAlign: "center" }}>
-              <p style={{ margin: "0 0 12px", fontSize: 12.5, color: "var(--cw-slate)" }}>
-                No documents uploaded yet.
-              </p>
+            <div style={{ padding: "14px 4px 4px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 12, color: "var(--ink-muted)" }}>
+                No documents uploaded yet. Upload a PDF or TXT to begin.
+              </span>
               <button type="button" className="btn btn-secondary btn-sm" onClick={onQuickUpload}>
                 <UploadCloud size={13} />
-                Upload PDF or TXT
+                Upload files
               </button>
             </div>
           ) : (
             <div className="context-doc-list">
-              {documents.map((doc) => {
+              {filteredScopeDocs.map((doc) => {
                 const isSelected = selectedIds.includes(doc.id);
                 return (
                   <label
@@ -461,32 +485,23 @@ export default function AskDocumentsPage({
                       type="checkbox"
                       checked={isSelected}
                       onChange={() => onToggleSelect(doc.id)}
-                      style={{ accentColor: "var(--cw-gold)" }}
+                      style={{ accentColor: "var(--accent-gold)" }}
                     />
                     <span
-                      style={{
-                        flex: 1,
-                        fontWeight: 500,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap"
-                      }}
+                      style={{ flex: 1, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
                       title={doc.filename}
                     >
                       {doc.filename}
-                    </span>
-                    <span className="badge" style={{ fontSize: 10 }}>
-                      {doc.status === "READY" ? "Ready" : doc.status}
                     </span>
                   </label>
                 );
               })}
             </div>
           )}
-        </aside>
+        </section>
       </div>
 
-      {/* On-Demand Source Drawer */}
+      {/* Slide-Over Source Drawer */}
       {drawerState && (
         <div
           className="drawer-backdrop"
@@ -499,7 +514,7 @@ export default function AskDocumentsPage({
             <div className="source-drawer-header">
               <div>
                 <h2>Source Passages</h2>
-                <span style={{ fontSize: 12, color: "var(--cw-slate)" }}>
+                <span style={{ fontSize: 12, color: "var(--ink-muted)" }}>
                   {drawerState.entry.citations.length} referenced excerpt(s)
                 </span>
               </div>
@@ -538,8 +553,8 @@ export default function AskDocumentsPage({
                         </button>
                       </div>
                       {citation.pageNumber != null && (
-                        <span style={{ fontSize: 11, color: "var(--cw-slate)", flexShrink: 0 }}>
-                          Page {citation.pageNumber}
+                        <span className="tabular" style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--ink-muted)" }}>
+                          p. {citation.pageNumber}
                         </span>
                       )}
                     </div>

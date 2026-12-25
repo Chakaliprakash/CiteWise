@@ -126,7 +126,7 @@ export default function MyLibraryPage({
     mode === "recent"
       ? "Most recently uploaded documents in your workspace."
       : mode === "favorites"
-        ? "Documents starred for quick access and research."
+        ? "Documents starred for quick access and focused research."
         : "Upload, organize, and manage source documents for citation-backed Q&A.";
 
   return (
@@ -161,7 +161,7 @@ export default function MyLibraryPage({
         </div>
       </div>
 
-      {/* Compact Drag & Drop Strip */}
+      {/* Drag & Drop Vault Strip */}
       {mode === "library" && (
         <div
           className={`drop-strip ${dragging ? "dragging" : ""}`}
@@ -172,11 +172,18 @@ export default function MyLibraryPage({
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <UploadCloud size={17} style={{ color: "var(--cw-gold-dark)", flexShrink: 0 }} />
-            <span style={{ fontSize: 13, color: "var(--cw-text-secondary)" }}>
-              Drop <strong>PDF</strong> or <strong>TXT</strong> files here to index them (up to 20 MB per file).
-            </span>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div className="metric-icon" style={{ width: 36, height: 36 }}>
+              <UploadCloud size={16} />
+            </div>
+            <div>
+              <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--text-primary)" }}>
+                Drop PDF or TXT files here to index them
+              </div>
+              <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                Up to 20 MB per file · Automatically chunked and indexed for BM25 retrieval
+              </div>
+            </div>
           </div>
           <button
             type="button"
@@ -193,11 +200,11 @@ export default function MyLibraryPage({
         <div className="upload-queue" aria-live="polite">
           {uploadQueue.map((item) => (
             <div key={item.id} className="card upload-item">
-              <FileText size={16} style={{ color: "var(--cw-navy)", flexShrink: 0 }} />
-              <div style={{ minWidth: 140, maxWidth: 220 }}>
+              <FileText size={16} style={{ color: "var(--accent-text)", flexShrink: 0 }} />
+              <div style={{ minWidth: 140, maxWidth: 240 }}>
                 <div
                   style={{
-                    fontSize: 12,
+                    fontSize: 12.5,
                     fontWeight: 600,
                     overflow: "hidden",
                     textOverflow: "ellipsis",
@@ -206,13 +213,13 @@ export default function MyLibraryPage({
                 >
                   {item.name}
                 </div>
-                <div style={{ fontSize: 11, color: "var(--cw-slate)" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
                   {item.phase === "error"
                     ? item.error
                     : item.phase === "processing"
                       ? "Processing & indexing on server..."
                       : item.phase === "done"
-                        ? "Completed"
+                        ? "Indexed & ready"
                         : `Uploading ${item.progress}%`}
                 </div>
               </div>
@@ -223,10 +230,10 @@ export default function MyLibraryPage({
                     width: `${item.progress}%`,
                     background:
                       item.phase === "error"
-                        ? "var(--cw-error)"
+                        ? "var(--status-error)"
                         : item.phase === "done"
-                          ? "var(--cw-success)"
-                          : "var(--cw-navy)"
+                          ? "var(--status-success)"
+                          : "var(--accent-primary)"
                   }}
                 />
               </div>
@@ -236,7 +243,7 @@ export default function MyLibraryPage({
       )}
 
       {/* Library Container */}
-      <div className="card">
+      <div className="card" style={{ overflow: "hidden" }}>
         <div className="library-toolbar">
           <div className="toolbar-group">
             <div className="search-input-wrap">
@@ -303,12 +310,7 @@ export default function MyLibraryPage({
             <div style={{ display: "inline-flex", gap: 4 }}>
               <button
                 type="button"
-                className={`icon-btn ${viewMode === "table" ? "btn-primary" : ""}`}
-                style={
-                  viewMode === "table"
-                    ? { background: "var(--cw-navy)", color: "var(--cw-white)", borderColor: "var(--cw-navy)" }
-                    : undefined
-                }
+                className={`icon-btn ${viewMode === "table" ? "active" : ""}`}
                 onClick={() => setViewMode("table")}
                 aria-label="Table view"
                 title="Table view"
@@ -317,12 +319,7 @@ export default function MyLibraryPage({
               </button>
               <button
                 type="button"
-                className="icon-btn"
-                style={
-                  viewMode === "grid"
-                    ? { background: "var(--cw-navy)", color: "var(--cw-white)", borderColor: "var(--cw-navy)" }
-                    : undefined
-                }
+                className={`icon-btn ${viewMode === "grid" ? "active" : ""}`}
                 onClick={() => setViewMode("grid")}
                 aria-label="Grid view"
                 title="Grid view"
@@ -394,14 +391,14 @@ export default function MyLibraryPage({
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th style={{ width: 38 }}>
-                      <span className="sr-only">Select for Q&A</span>
+                    <th style={{ width: 42 }}>
+                      <span className="sr-only">Select for Q&amp;A</span>
                     </th>
                     <th>Document</th>
                     <th>Type</th>
                     <th>Status</th>
                     <th>Size</th>
-                    <th>Chunks</th>
+                    <th>Passages</th>
                     <th>Uploaded</th>
                     <th style={{ textAlign: "right" }}>Actions</th>
                   </tr>
@@ -418,7 +415,7 @@ export default function MyLibraryPage({
                             checked={isSelected}
                             onChange={() => onToggleSelect(doc.id)}
                             aria-label={`Include ${doc.filename} in Ask Documents scope`}
-                            style={{ accentColor: "var(--cw-gold)", cursor: "pointer" }}
+                            style={{ accentColor: "var(--accent-primary)", cursor: "pointer" }}
                           />
                         </td>
                         <td>
@@ -440,11 +437,11 @@ export default function MyLibraryPage({
                             {formatStatusLabel(doc.status)}
                           </span>
                         </td>
-                        <td style={{ color: "var(--cw-slate)" }}>{formatBytes(doc.fileSize)}</td>
-                        <td style={{ color: "var(--cw-slate)" }}>
+                        <td className="tabular" style={{ color: "var(--text-muted)" }}>{formatBytes(doc.fileSize)}</td>
+                        <td className="tabular" style={{ color: "var(--text-muted)" }}>
                           {doc.pageCount ?? "—"}p · {doc.chunkCount ?? 0}
                         </td>
-                        <td style={{ color: "var(--cw-slate)" }}>{formatDate(doc.createdAt)}</td>
+                        <td className="tabular" style={{ color: "var(--text-muted)" }}>{formatDate(doc.createdAt)}</td>
                         <td>
                           <div className="row-actions">
                             <button
@@ -456,7 +453,7 @@ export default function MyLibraryPage({
                             >
                               <Star
                                 size={14}
-                                style={isFav ? { color: "var(--cw-gold)", fill: "var(--cw-gold)" } : undefined}
+                                style={isFav ? { color: "var(--accent-primary)", fill: "var(--accent-primary)" } : undefined}
                               />
                             </button>
                             <button
@@ -504,7 +501,7 @@ export default function MyLibraryPage({
                         {formatStatusLabel(doc.status)}
                       </span>
                     </div>
-                    <div style={{ fontSize: 12, color: "var(--cw-slate)" }}>
+                    <div className="tabular" style={{ fontSize: 12, color: "var(--text-muted)" }}>
                       {getFileExtension(doc.filename)} · {formatBytes(doc.fileSize)} ·{" "}
                       {doc.chunkCount ?? 0} chunks · {formatDate(doc.createdAt)}
                     </div>
@@ -525,7 +522,7 @@ export default function MyLibraryPage({
                       >
                         <Star
                           size={14}
-                          style={isFav ? { color: "var(--cw-gold)", fill: "var(--cw-gold)" } : undefined}
+                          style={isFav ? { color: "var(--accent-primary)", fill: "var(--accent-primary)" } : undefined}
                         />
                       </button>
                       <button
@@ -550,10 +547,11 @@ export default function MyLibraryPage({
             {pagedDocuments.map((doc) => {
               const isFav = favoriteIds.includes(doc.id);
               const isSelected = selectedIds.includes(doc.id);
+              const ext = getFileExtension(doc.filename);
               return (
                 <article key={doc.id} className="doc-card">
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                    <span className="badge">{getFileExtension(doc.filename)}</span>
+                    <span className={`badge ${ext === "PDF" ? "badge-pdf" : "badge-txt"}`}>{ext}</span>
                     <span className={`badge ${getStatusBadgeClass(doc.status)}`}>
                       {formatStatusLabel(doc.status)}
                     </span>
@@ -563,40 +561,40 @@ export default function MyLibraryPage({
                     type="button"
                     className="doc-title-btn"
                     onClick={() => onOpenDocument(doc.id)}
-                    style={{ fontSize: 14, wordBreak: "break-word" }}
+                    style={{ fontSize: 15, wordBreak: "break-word" }}
                   >
                     {doc.filename}
                   </button>
 
-                  <div style={{ fontSize: 12, color: "var(--cw-slate)" }}>
+                  <div className="tabular" style={{ fontSize: 12, color: "var(--text-muted)" }}>
                     {formatBytes(doc.fileSize)} · {doc.pageCount ?? "—"} page(s) ·{" "}
                     {doc.chunkCount ?? 0} chunks
                   </div>
-                  <div style={{ fontSize: 11, color: "var(--cw-text-muted)" }}>
+                  <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
                     Uploaded {formatDate(doc.createdAt)}
                   </div>
 
                   <div
                     style={{
                       marginTop: "auto",
-                      paddingTop: 10,
-                      borderTop: "1px solid var(--cw-border)",
+                      paddingTop: 12,
+                      borderTop: "1px solid var(--border-subtle)",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
                       gap: 6
                     }}
                   >
-                    <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, cursor: "pointer" }}>
+                    <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, cursor: "pointer", color: "var(--text-secondary)" }}>
                       <input
                         type="checkbox"
                         checked={isSelected}
                         onChange={() => onToggleSelect(doc.id)}
-                        style={{ accentColor: "var(--cw-gold)" }}
+                        style={{ accentColor: "var(--accent-primary)" }}
                       />
                       Scope
                     </label>
-                    <div style={{ display: "flex", gap: 6 }}>
+                    <div style={{ display: "flex", gap: 5 }}>
                       <button
                         type="button"
                         className="icon-btn"
@@ -605,7 +603,7 @@ export default function MyLibraryPage({
                       >
                         <Star
                           size={14}
-                          style={isFav ? { color: "var(--cw-gold)", fill: "var(--cw-gold)" } : undefined}
+                          style={isFav ? { color: "var(--accent-primary)", fill: "var(--accent-primary)" } : undefined}
                         />
                       </button>
                       <button
@@ -635,7 +633,7 @@ export default function MyLibraryPage({
         {/* Pagination */}
         {!loading && filteredDocuments.length > PAGE_SIZE && (
           <div className="pagination-bar">
-            <span>
+            <span className="tabular">
               Showing {(safePage - 1) * PAGE_SIZE + 1}–
               {Math.min(safePage * PAGE_SIZE, filteredDocuments.length)} of{" "}
               {filteredDocuments.length}

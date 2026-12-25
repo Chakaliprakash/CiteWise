@@ -1,16 +1,23 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  BookOpen,
+  Moon,
+  RefreshCw,
+  Search,
+  Sun,
+  UploadCloud
+} from "lucide-react";
+import {
   checkHealth,
   deleteDocument as apiDeleteDocument,
   fetchDocuments,
   uploadDocumentWithProgress
 } from "./api/client.js";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
-import Sidebar from "./components/Sidebar.jsx";
-import TopBar from "./components/TopBar.jsx";
+import ConstellationBackdrop from "./components/ConstellationBackdrop.jsx";
+import MediaCarousel from "./components/MediaCarousel.jsx";
 import ToastStack from "./components/ToastStack.jsx";
 import CommandPaletteModal from "./components/CommandPaletteModal.jsx";
-import { DEFAULT_PALETTE_ID, SANZO_WADA_PALETTES } from "./styles/palettes.js";
 
 const AskDocumentsPage = lazy(() => import("./pages/AskDocumentsPage.jsx"));
 const MyLibraryPage = lazy(() => import("./pages/MyLibraryPage.jsx"));
@@ -41,18 +48,28 @@ function readStorage(key, fallback) {
 function PageFallback() {
   return (
     <div className="card" style={{ padding: 24 }}>
-      <div className="skeleton" style={{ height: 22, width: 220, marginBottom: 14 }} />
-      <div className="skeleton" style={{ height: 14, width: "60%", marginBottom: 24 }} />
-      <div className="skeleton" style={{ height: 120, width: "100%" }} />
+      <div className="skeleton" style={{ height: 22, width: 200, marginBottom: 12 }} />
+      <div className="skeleton" style={{ height: 14, width: "60%", marginBottom: 20 }} />
+      <div className="skeleton" style={{ height: 110, width: "100%" }} />
     </div>
   );
 }
 
+const PILL_TABS = [
+  { id: "ask", label: "Ask" },
+  { id: "library", label: "Library", showCount: true },
+  { id: "favorites", label: "Saved", showFavCount: true },
+  { id: "settings", label: "Settings" }
+];
+
 export default function App() {
   const [route, setRoute] = useState(parseHashRoute);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+
+  const [theme, setTheme] = useState(() => {
+    const saved = readStorage("cw_theme", null);
+    return saved === "dark" ? "dark" : "light";
+  });
 
   const [documents, setDocuments] = useState([]);
   const [loadingDocs, setLoadingDocs] = useState(true);
@@ -62,10 +79,6 @@ export default function App() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [favoriteIds, setFavoriteIds] = useState(() => readStorage("cw_favorites", []));
   const [retrievalLimit, setRetrievalLimit] = useState(() => readStorage("cw_limit", 5));
-  const [paletteId, setPaletteId] = useState(() => {
-    const saved = readStorage("cw_palette", DEFAULT_PALETTE_ID);
-    return SANZO_WADA_PALETTES.some((p) => p.id === saved) ? saved : DEFAULT_PALETTE_ID;
-  });
   const [researchResults, setResearchResults] = useState([]);
   const [pendingPrompt, setPendingPrompt] = useState(null);
   const [uploadQueue, setUploadQueue] = useState([]);
@@ -73,6 +86,19 @@ export default function App() {
 
   const syncAbortRef = useRef(null);
   const globalUploadRef = useRef(null);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem("cw_theme", JSON.stringify(theme));
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  }, []);
 
   const notify = useCallback((message, type = "info") => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -134,7 +160,7 @@ export default function App() {
           try {
             localStorage.setItem("cw_favorites", JSON.stringify(pruned));
           } catch {
-            // ignore storage quota errors
+            // ignore
           }
           return pruned;
         });
@@ -145,7 +171,9 @@ export default function App() {
       } catch (error) {
         if (error.name === "AbortError") return;
         setApiOnline(false);
-        notify(`Backend unreachable: ${error.message}`, "error");
+        if (!silent) {
+          notify(`Backend unreachable: ${error.message}`, "error");
+        }
       } finally {
         if (syncAbortRef.current === controller) {
           setLoadingDocs(false);
@@ -165,6 +193,10 @@ export default function App() {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]));
   }, []);
 
+  const handleSelectAllReady = useCallback(() => {
+    setSelectedIds(documents.filter((d) => d.status === "READY").map((d) => d.id));
+  }, [documents]);
+
   const handleToggleFavorite = useCallback((id) => {
     setFavoriteIds((prev) => {
       const next = prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id];
@@ -181,23 +213,6 @@ export default function App() {
     setRetrievalLimit(limit);
     try {
       localStorage.setItem("cw_limit", JSON.stringify(limit));
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  useEffect(() => {
-    if (paletteId === DEFAULT_PALETTE_ID) {
-      delete document.documentElement.dataset.palette;
-    } else {
-      document.documentElement.dataset.palette = paletteId;
-    }
-  }, [paletteId]);
-
-  const handleChangePalette = useCallback((nextId) => {
-    setPaletteId(nextId);
-    try {
-      localStorage.setItem("cw_palette", JSON.stringify(nextId));
     } catch {
       // ignore
     }
@@ -282,28 +297,10 @@ export default function App() {
     [route, documents]
   );
 
-  const breadcrumbs = useMemo(() => {
-    const base = [{ label: "Default Workspace", route: "ask" }];
-    switch (route.view) {
-      case "library":
-        return [...base, { label: "My Library" }];
-      case "recent":
-        return [...base, { label: "Recent" }];
-      case "favorites":
-        return [...base, { label: "Favorites" }];
-      case "settings":
-        return [...base, { label: "Settings" }];
-      case "document":
-        return [
-          ...base,
-          { label: "My Library", route: "library" },
-          { label: activeDocument?.filename || `Document #${route.documentId}` }
-        ];
-      case "ask":
-      default:
-        return [...base, { label: "Ask Documents" }];
-    }
-  }, [route, activeDocument]);
+  const readyCount = useMemo(
+    () => documents.filter((d) => d.status === "READY").length,
+    [documents]
+  );
 
   const handleTriggerQuickUpload = useCallback(() => {
     globalUploadRef.current?.click();
@@ -322,7 +319,9 @@ export default function App() {
   );
 
   return (
-    <div className="app-shell">
+    <div className="split-stage">
+      <ConstellationBackdrop theme={theme} />
+
       <input
         ref={globalUploadRef}
         type="file"
@@ -332,102 +331,171 @@ export default function App() {
         onChange={handleGlobalUploadChange}
       />
 
-      <Sidebar
-        activeRoute={route.view}
-        onNavigate={(view) => navigate(view)}
-        collapsed={sidebarCollapsed}
-        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
-        mobileOpen={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
-        documentCount={documents.length}
-        favoriteCount={favoriteIds.length}
-        apiOnline={apiOnline}
-        onQuickUpload={handleTriggerQuickUpload}
-        paletteId={paletteId}
-      />
-
-      <div className="main-area">
-        <TopBar
-          breadcrumbs={breadcrumbs}
-          onNavigate={(view) => navigate(view)}
+      <div className="split-card">
+        {/* LEFT EDITORIAL MEDIA CAROUSEL */}
+        <MediaCarousel
+          documentCount={documents.length}
+          readyCount={readyCount}
           apiOnline={apiOnline}
-          syncing={syncing}
-          onRefresh={() => syncWorkspace()}
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
-          onOpenCommandPalette={() => setCommandOpen(true)}
-          paletteId={paletteId}
-          onChangePalette={handleChangePalette}
         />
 
-        <main className="page-content">
-          <ErrorBoundary onReset={() => navigate("ask")}>
-            <Suspense fallback={<PageFallback />}>
-              {route.view === "ask" && (
-                <AskDocumentsPage
-                  documents={documents}
-                  selectedIds={selectedIds}
-                  onToggleSelect={handleToggleSelect}
-                  onClearSelection={() => setSelectedIds([])}
-                  apiOnline={apiOnline}
-                  retrievalLimit={retrievalLimit}
-                  results={researchResults}
-                  onAddResult={(entry) => setResearchResults((prev) => [entry, ...prev])}
-                  pendingPrompt={pendingPrompt}
-                  onConsumePendingPrompt={() => setPendingPrompt(null)}
-                  onOpenDocument={(id) => navigate("document", id)}
-                  onNavigate={(view) => navigate(view)}
-                  onQuickUpload={handleTriggerQuickUpload}
-                  notify={notify}
-                />
-              )}
+        {/* RIGHT INTERACTIVE WORKSPACE */}
+        <div className="split-workspace-panel">
+          <div className="workspace-top-row">
+            <div className="workspace-utility-group">
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={handleTriggerQuickUpload}
+                title="Upload PDF or TXT"
+                aria-label="Upload documents"
+              >
+                <UploadCloud size={15} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setCommandOpen(true)}
+                title="Quick jump (Ctrl+K)"
+                aria-label="Open quick command palette"
+              >
+                <Search size={15} />
+              </button>
+            </div>
 
-              {(route.view === "library" ||
-                route.view === "recent" ||
-                route.view === "favorites") && (
-                <MyLibraryPage
-                  mode={route.view}
-                  documents={documents}
-                  loading={loadingDocs}
-                  selectedIds={selectedIds}
-                  favoriteIds={favoriteIds}
-                  uploadQueue={uploadQueue}
-                  onUploadFiles={handleUploadFiles}
-                  onDeleteDocument={handleDeleteDocument}
-                  onToggleSelect={handleToggleSelect}
-                  onToggleFavorite={handleToggleFavorite}
-                  onOpenDocument={(id) => navigate("document", id)}
-                  onAskDocument={handleAskDocument}
-                  onRefresh={() => syncWorkspace()}
-                />
-              )}
+            <div className="workspace-brand-center">
+              <span className="brand-dot-mark" aria-hidden="true">
+                <BookOpen size={14} strokeWidth={2.3} />
+              </span>
+              <span className="brand-wordmark">CiteWise</span>
+            </div>
 
-              {route.view === "document" && (
-                <DocumentDetailsPage
-                  document={activeDocument}
-                  isFavorite={favoriteIds.includes(route.documentId)}
-                  onToggleFavorite={handleToggleFavorite}
-                  onBack={() => navigate("library")}
-                  onAskWithPrompt={handleAskWithPrompt}
-                  onDeleteDocument={handleDeleteDocument}
-                  notify={notify}
-                />
-              )}
+            <div className="workspace-utility-group">
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => syncWorkspace()}
+                disabled={syncing}
+                title="Sync with backend"
+                aria-label="Synchronize workspace"
+              >
+                <RefreshCw size={14} className={syncing ? "spin" : ""} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={handleToggleTheme}
+                title={theme === "dark" ? "Switch to Warm Cream Light Mode" : "Switch to Deep Pine Dark Mode"}
+                aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              >
+                {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+              </button>
+            </div>
+          </div>
 
-              {route.view === "settings" && (
-                <SettingsPage
-                  retrievalLimit={retrievalLimit}
-                  onChangeRetrievalLimit={handleChangeRetrievalLimit}
-                  paletteId={paletteId}
-                  onChangePalette={handleChangePalette}
-                  apiOnline={apiOnline}
-                  syncing={syncing}
-                  onRefresh={() => syncWorkspace()}
-                  documentCount={documents.length}
-                />
-              )}
-            </Suspense>
-          </ErrorBoundary>
-        </main>
+          {/* Centered Reference-Style Pill Switcher */}
+          <nav className="pill-nav-wrap" aria-label="Workspace sections">
+            <div className="pill-nav-track" role="tablist">
+              {PILL_TABS.map((tab) => {
+                const isActive =
+                  route.view === tab.id ||
+                  (route.view === "document" && tab.id === "library") ||
+                  (route.view === "recent" && tab.id === "library");
+                const count = tab.showCount
+                  ? documents.length
+                  : tab.showFavCount && favoriteIds.length > 0
+                    ? favoriteIds.length
+                    : null;
+
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    className={`pill-nav-btn ${isActive ? "is-active" : ""}`}
+                    onClick={() => navigate(tab.id)}
+                  >
+                    <span>{tab.label}</span>
+                    {count !== null && <span className="pill-count">{count}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+
+          {/* Scrollable Active Panel */}
+          <main className="workspace-scroll-body">
+            <ErrorBoundary onReset={() => navigate("ask")}>
+              <Suspense fallback={<PageFallback />}>
+                {route.view === "ask" && (
+                  <AskDocumentsPage
+                    documents={documents}
+                    selectedIds={selectedIds}
+                    onToggleSelect={handleToggleSelect}
+                    onSelectAllReady={handleSelectAllReady}
+                    onClearSelection={() => setSelectedIds([])}
+                    apiOnline={apiOnline}
+                    retrievalLimit={retrievalLimit}
+                    results={researchResults}
+                    onAddResult={(entry) => setResearchResults((prev) => [entry, ...prev])}
+                    pendingPrompt={pendingPrompt}
+                    onConsumePendingPrompt={() => setPendingPrompt(null)}
+                    onOpenDocument={(id) => navigate("document", id)}
+                    onNavigate={(view) => navigate(view)}
+                    onQuickUpload={handleTriggerQuickUpload}
+                    notify={notify}
+                  />
+                )}
+
+                {(route.view === "library" ||
+                  route.view === "recent" ||
+                  route.view === "favorites") && (
+                  <MyLibraryPage
+                    mode={route.view}
+                    documents={documents}
+                    loading={loadingDocs}
+                    selectedIds={selectedIds}
+                    favoriteIds={favoriteIds}
+                    uploadQueue={uploadQueue}
+                    onUploadFiles={handleUploadFiles}
+                    onDeleteDocument={handleDeleteDocument}
+                    onToggleSelect={handleToggleSelect}
+                    onToggleFavorite={handleToggleFavorite}
+                    onOpenDocument={(id) => navigate("document", id)}
+                    onAskDocument={handleAskDocument}
+                    onRefresh={() => syncWorkspace()}
+                  />
+                )}
+
+                {route.view === "document" && (
+                  <DocumentDetailsPage
+                    document={activeDocument}
+                    isFavorite={favoriteIds.includes(route.documentId)}
+                    onToggleFavorite={handleToggleFavorite}
+                    onBack={() => navigate("library")}
+                    onAskWithPrompt={handleAskWithPrompt}
+                    onDeleteDocument={handleDeleteDocument}
+                    notify={notify}
+                  />
+                )}
+
+                {route.view === "settings" && (
+                  <SettingsPage
+                    retrievalLimit={retrievalLimit}
+                    onChangeRetrievalLimit={handleChangeRetrievalLimit}
+                    theme={theme}
+                    onChangeTheme={setTheme}
+                    apiOnline={apiOnline}
+                    syncing={syncing}
+                    onRefresh={() => syncWorkspace()}
+                    documentCount={documents.length}
+                  />
+                )}
+              </Suspense>
+            </ErrorBoundary>
+          </main>
+        </div>
       </div>
 
       <CommandPaletteModal
